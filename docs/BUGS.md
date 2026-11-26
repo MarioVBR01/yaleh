@@ -121,3 +121,25 @@ Los errores se corrigen al final (antes de la fase 11); al corregir uno, cambia 
   - Pruebas en `src/firebase/auth.test.ts` y `src/phases/LoginPhase.domain.test.tsx`.
 - **La red no influye en este error:** Firebase compara la dirección de la página con la lista de dominios autorizados (comprobado el 2026-10-29: `localhost`, `yaleh-fbe1c.firebaseapp.com`, `yaleh-fbe1c.web.app`). En `https://yaleh-fbe1c.web.app` funciona desde cualquier red, siempre que la red deje pasar `yaleh-fbe1c.web.app`, `accounts.google.com`, `apis.google.com`, `www.gstatic.com` y `*.googleapis.com` (si los bloquea, el mensaje es "No hay conexión", no este).
 - **Paso manual (lo hace el administrador):** agregar el host que muestra el mensaje (sin `https://` ni puerto) en Firebase → Authentication → Configuración → Dominios autorizados. Si es un canal de vista previa, agregar además `https://<ese host>/__/auth/handler` a los URI de redireccionamiento del cliente OAuth "Web client (auto created by Google Service)", como en el BUG-001.
+
+### BUG-005 — Un .yaleh vuelto a descargar abre la sesión sin archivos
+
+- **Estado:** Corregido (web: en cuanto se publique; escritorio: sale con la 1.0.3).
+- **Gravedad:** Alta (la sesión empieza sin material y la IA no tiene de qué hablar)
+- **Dónde:** Web (Mis sesiones → ⋮ → "Descargar .yaleh", y "Descargar otra vez" del paso 4) + Escritorio (app instalada, v1.0.2)
+- **Modo:** No aplica (pasa con y sin conexión)
+- **Fecha:** 2026-11-26
+- **Pasos para reproducirlo:**
+  1. En la web, preparar una sesión con archivos y descargar el `.yaleh`.
+  2. Abrirlo en el escritorio con doble clic (la sesión abre bien).
+  3. Volver a la web y descargar **la misma sesión** otra vez.
+  4. Abrir el archivo nuevo con doble clic.
+- **Qué pasó:** la sesión empieza con Fuentes vacío y la IA sin material.
+- **Qué debería pasar:** la sesión empieza con los mismos archivos que se cargaron en la web.
+- **Causa:** cada descarga genera un `sessionId` nuevo, pero las fuentes del archivo conservaban su id de Firestore (`buildSessionFileBlob`, `src/lib/session-file.ts`), así que dos archivos de la misma sesión traían las mismas fuentes con el mismo id. En SQLite, `sources.id` es la clave primaria de toda la tabla (migración 2) y `WorkspaceRepository.addSource` hacía `ON CONFLICT(id) DO UPDATE` sin tocar `workspace_id`: la fuente se quedaba en la sesión anterior, `listSources(<sessionId nuevo>)` devolvía una lista vacía y, además, los fragmentos FTS de la sesión anterior se pasaban a la nueva. La web nunca estuvo mal: "Abrir" carga la sesión con sus archivos y el archivo nuevo sí lleva el texto.
+- **Corrección:**
+  - `localSourceId` (`electron/session-file-service.ts`): al abrir un `.yaleh`, cada fuente se guarda con un id propio de esa sesión, los primeros 32 hexadecimales de `sha256Hex("<sessionId>:<sourceId>")`. Como se deriva del `sessionId`, también arregla los archivos que ya estaban descargados.
+  - `WorkspaceRepository.addSource` (`electron/db/workspace-repository.ts`): si el id ya existe con otro `workspace_id`, lanza "La fuente ya pertenece a otra sesión." en vez de dejarla donde estaba.
+  - `buildSessionFileBlob` (`src/lib/session-file.ts`): cada fuente del archivo lleva un id nuevo (`newId()`), como el `sessionId`; el texto se sigue leyendo de Firestore con el id original. Cada `.yaleh` es un paquete independiente.
+  - Pruebas: `electron/session-file-service.test.ts` (dos archivos de la misma sesión, con SQLite real), `electron/db/workspace-repository.test.ts` y `src/lib/session-file.test.ts`.
+- **Notas:** sin cambios en las migraciones ni en la regla del archivo (24 horas y un solo uso **por archivo**: cada descarga tiene su propio `sessionId`, así que el archivo nuevo abre aunque el anterior ya se haya usado). Las sesiones que ya quedaron afectadas se quedan como están en el historial. Con la web publicada, los archivos **nuevos** abren bien en la 1.0.2; los descargados antes necesitan la 1.0.3 o volver a descargarse.

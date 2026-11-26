@@ -14,6 +14,12 @@ export class WorkspaceRepository {
 
   addSource(workspaceId: string, source: { id: string; name: string; type: string; size: number }, text: string): void {
     const now = new Date().toISOString();
+    // El id es la clave primaria de toda la tabla: si ya es de otra sesión, el ON CONFLICT de abajo
+    // la dejaría donde está y esta sesión se quedaría sin la fuente (BUG-005).
+    const owner = this.db.prepare('SELECT workspace_id FROM sources WHERE id = ?').get(source.id) as
+      | { workspace_id: string }
+      | undefined;
+    if (owner && owner.workspace_id !== workspaceId) throw new Error('La fuente ya pertenece a otra sesión.');
     this.db.exec('BEGIN');
     try {
       this.db

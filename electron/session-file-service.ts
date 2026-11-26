@@ -11,6 +11,14 @@ import { SESSION_FILE_ERRORS, validateSessionFile, type SessionFileSource } from
 
 export const sha256Hex = (text: string) => createHash('sha256').update(text, 'utf8').digest('hex');
 
+/**
+ * Id con el que se guarda una fuente en SQLite. `sources.id` es la clave primaria de toda la tabla
+ * (migración 2) y dos .yaleh de la misma sesión de la web traen las mismas fuentes con el mismo id:
+ * sin esto, la fuente se quedaba en la sesión anterior y la nueva empezaba vacía (BUG-005). Se deriva
+ * del sessionId, que es nuevo en cada descarga, así también funcionan los archivos ya descargados.
+ */
+export const localSourceId = (sessionId: string, sourceId: string) => sha256Hex(`${sessionId}:${sourceId}`).slice(0, 32);
+
 export interface OpenSessionFileDeps {
   /** Hay una sesión activa o el equipo ya está bloqueado. */
   isLocked: () => boolean;
@@ -40,7 +48,10 @@ export async function openSessionFile(raw: string, deps: OpenSessionFileDeps): P
   if (deps.isLocked()) return { ok: false, message: 'Ya hay una sesión en curso.' };
   if (deps.isUsed(file.sessionId)) return { ok: false, message: SESSION_FILE_ERRORS.used };
 
-  const sources = deps.saveSources(file.sessionId, file.sources);
+  const sources = deps.saveSources(
+    file.sessionId,
+    file.sources.map(source => ({ ...source, id: localSourceId(file.sessionId, source.id) }))
+  );
   const snapshot = deps.start(file.durationSeconds, mode, file.sessionId);
   return { ok: true, snapshot, sources, createdBy: file.createdBy };
 }

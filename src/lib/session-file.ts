@@ -30,8 +30,10 @@ export async function buildSessionFileBlob(
   const ready = state.uploadedFiles.filter(f => f.status === 'ready' || f.status === undefined);
   const sources: SessionFileSource[] = store
     ? await Promise.all(
+        // Id nuevo en cada descarga, como el sessionId: cada archivo es un paquete independiente
+        // (el escritorio usa estos ids como clave en SQLite; BUG-005). El texto sigue saliendo del id real.
         ready.map(async f => ({
-          id: f.id,
+          id: newId(),
           name: f.name,
           type: f.type,
           size: f.size,
