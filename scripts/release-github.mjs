@@ -9,6 +9,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { RELEASE_HIGHLIGHTS } from './release-notes.mjs';
 
 const REPO = 'MarioVBR01/yaleh';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -16,7 +17,7 @@ const { version } = JSON.parse(readFileSync(path.join(root, 'package.json'), 'ut
 const tag = `v${version}`;
 const installer = path.join(root, 'release', `YALEH-Setup-${version}.exe`);
 if (!existsSync(installer)) {
-  console.error(`[release] No está ${path.relative(root, installer)}: generalo antes con npm run dist.`);
+  console.error(`[release] No está ${path.relative(root, installer)}: genéralo antes con npm run dist.`);
   process.exit(1);
 }
 const gh = (...args) => execFileSync('gh', args, { cwd: root, stdio: ['ignore', 'pipe', 'inherit'] }).toString().trim();
@@ -32,13 +33,16 @@ if (exists) {
   gh('release', 'upload', tag, installer, '--repo', REPO, '--clobber');
   console.log(`[release] ${tag}: instalador reemplazado.`);
 } else {
+  // Las novedades (si la versión tiene su lista) van arriba: es lo primero que se lee.
+  const highlights = RELEASE_HIGHLIGHTS[version] ?? [];
   const notes = [
+    ...(highlights.length > 0 ? [`## Novedades de la ${version}`, '', ...highlights.map(item => `- ${item}`), ''] : []),
     `YALEH ${version} para Windows 10 y 11 (64 bits).`,
     '',
-    `Descargá YALEH-Setup-${version}.exe y abrilo. Se instala solo para tu usuario, sin permisos de administrador.`,
-    'Si Windows muestra "Windows protegió su PC", elegí "Más información" y después "Ejecutar de todas formas" (el instalador todavía no tiene firma digital).',
+    `Descarga YALEH-Setup-${version}.exe y ábrelo. Se instala solo para tu usuario, sin permisos de administrador.`,
+    'Si Windows muestra "Windows protegió su PC", elige "Más información" y después "Ejecutar de todas formas" (el instalador todavía no tiene firma digital).',
     '',
-    'El asistente sin conexión (Qwen3.5-4B, 2,7 GB) se descarga aparte desde Configuración → IA sin conexión.',
+    'El asistente sin conexión (Qwen3.5-4B, 2,7 GB) se descarga aparte desde Configuración → IA Local.',
   ].join('\n');
   gh('release', 'create', tag, installer, '--repo', REPO, '--target', branch, '--title', `YALEH ${version}`, '--notes', notes);
   console.log(`[release] ${tag} creada en ${REPO} (rama ${branch}).`);
