@@ -1,8 +1,8 @@
 /**
  * @file tab-manager.ts
  * @description Pestañas internas con WebContentsView (brief, sección 10).
- * Las herramientas (Google Workspace y Classroom) y el reproductor
- * de YouTube se cargan en vistas controladas por el proceso principal, no en iframes.
+ * Las herramientas de Google Workspace y el reproductor de YouTube se cargan
+ * en vistas controladas por el proceso principal, no en iframes.
  *
  * La interfaz dibuja la barra de pestañas y avisa dónde mostrar la vista activa
  * (setBounds/show). Las ventanas nuevas y los enlaces de YouTube se convierten en
@@ -15,6 +15,7 @@ import { LIMITS, TAB_LIMIT_MESSAGE } from '../../shared/config';
 import type { OpenTabResult } from '../../shared/ipc-types';
 import { extractYouTubeId } from '../../shared/youtube';
 import { resolveTabUrl } from './resolve';
+import { forgetBlockedFrame, tabLoadError, takeBlockedFrame } from './blocked-frames';
 
 export interface TabManagerDeps {
   window: () => BrowserWindow | null;
@@ -29,6 +30,10 @@ export interface TabManagerDeps {
 export class TabManager {
   private readonly views = new Map<string, WebContentsView>();
   private readonly bounds = new Map<string, Rectangle>();
+  /** URL con la que se abrió cada pestaña: a ella vuelve Recargar si la página quedó bloqueada. */
+  private readonly toolUrls = new Map<string, string>();
+  /** Pestañas cuya última navegación bloqueó la lista de sitios. */
+  private readonly blockedTabs = new Set<string>();
   private active: string | null = null;
 
   constructor(private readonly deps: TabManagerDeps) {}
@@ -75,16 +80,20 @@ export class TabManager {
     });
 
     wc.on('page-title-updated', (_event, title) => this.deps.send(this.deps.events.updated, { tabId: id, title }));
+    // Si la lista de sitios cortó el marco principal, el aviso dice qué host fue (ORION #42): la vista
+    // se queda en blanco y antes solo llegaba el aviso de conexión, que no explicaba nada.
     wc.on('did-fail-load', (_event, code, _description, _url, isMainFrame) => {
-      // -3 = ERR_ABORTED (navegación cancelada, por ejemplo por la lista de sitios).
-      if (isMainFrame && code !== -3) {
-        this.deps.send(this.deps.events.updated, { tabId: id, error: 'No se pudo cargar la página. Revisa tu conexión.' });
-      }
+      if (!isMainFrame) return;
+      const blockedHost = takeBlockedFrame(wc.id);
+      if (blockedHost !== null) this.blockedTabs.add(id);
+      const error = tabLoadError(code, blockedHost);
+      if (error !== null) this.deps.send(this.deps.events.updated, { tabId: id, error });
     });
 
     view.setVisible(false);
     win.contentView.addChildView(view);
     this.views.set(id, view);
+    this.toolUrls.set(id, target.url);
     void wc.loadURL(target.url);
 
     return { ok: true, tabId: id, url: target.url, title: target.kind === 'youtube' ? 'YouTube' : '' };
@@ -110,13 +119,16 @@ export class TabManager {
 
   /**
    * Recarga la página en la que está el estudiante (ORION #24). Recargar no cambia la URL: la
-   * lista de sitios permitidos (webRequest) se sigue aplicando como en cualquier carga.
+   * lista de sitios permitidos (webRequest) se sigue aplicando como en cualquier carga. Si la última
+   * navegación quedó bloqueada, en vez de repetirla vuelve a la URL de la herramienta (ORION #42).
    */
   reload(id: string): void {
     const view = this.views.get(id);
     if (!view || view.webContents.isDestroyed()) return;
     this.deps.send(this.deps.events.updated, { tabId: id, error: null });
-    view.webContents.reload();
+    const toolUrl = this.toolUrls.get(id);
+    if (this.blockedTabs.delete(id) && toolUrl !== undefined) void view.webContents.loadURL(toolUrl);
+    else view.webContents.reload();
   }
 
   close(id: string): void {
@@ -124,6 +136,9 @@ export class TabManager {
     if (!view) return;
     this.views.delete(id);
     this.bounds.delete(id);
+    this.toolUrls.delete(id);
+    this.blockedTabs.delete(id);
+    if (!view.webContents.isDestroyed()) forgetBlockedFrame(view.webContents.id);
     if (this.active === id) this.active = null;
     const win = this.deps.window();
     if (win && !win.isDestroyed()) win.contentView.removeChildView(view);

@@ -58,9 +58,11 @@ export function useExternalTabsSync(options: { overlayOpen: boolean; onlineTools
   const knownIds = useRef(new Set<string>());
 
   // Vista visible: la de la pestaña activa, salvo que haya un diálogo o aviso encima o falte conexión.
+  // Con un error también se oculta (ORION #42): el aviso del panel se dibuja debajo de la vista, así que
+  // mientras siguiera encima el estudiante veía la página en blanco de Chromium y ningún mensaje.
   const activeTab = state.tabs.find(t => t.id === state.activeTabId);
   const visibleId =
-    activeTab?.type === 'workspace-url' && !options.overlayOpen && options.onlineTools && !state.notice
+    activeTab?.type === 'workspace-url' && !options.overlayOpen && options.onlineTools && !state.notice && !activeTab.error
       ? activeTab.id
       : null;
 

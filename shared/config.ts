@@ -74,10 +74,12 @@ export const TOOL_LINKS: readonly ToolLink[] = [
 
 /** Aplicaciones de Google Workspace del sidebar. */
 export const WORKSPACE_LINKS: readonly ToolLink[] = [
-  { id: 'docs', name: 'Google Docs', url: 'https://docs.google.com', icon: '📝' },
-  { id: 'sheets', name: 'Google Sheets', url: 'https://sheets.google.com', icon: '📊' },
-  { id: 'slides', name: 'Google Slides', url: 'https://slides.google.com', icon: '🖥️' },
-  // Drive (ORION #41): /drive/my-drive pide la cuenta; la raíz manda a una página comercial sin sesión.
+  // Cada app se abre en la página que pide la cuenta (ORION #41 y #42). Las raíces
+  // (docs/sheets/slides/drive.google.com) encadenan redirecciones sin sesión y alguna puede caer en una
+  // página comercial que el kiosko bloquea (medido: drive.google.com → www.google.com/intl/es-419/drive/).
+  { id: 'docs', name: 'Google Docs', url: 'https://docs.google.com/document/u/0/', icon: '📝' },
+  { id: 'sheets', name: 'Google Sheets', url: 'https://docs.google.com/spreadsheets/u/0/', icon: '📊' },
+  { id: 'slides', name: 'Google Slides', url: 'https://docs.google.com/presentation/u/0/', icon: '🖥️' },
   { id: 'drive', name: 'Google Drive', url: 'https://drive.google.com/drive/my-drive', icon: '📁' },
 ];
 

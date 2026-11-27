@@ -3,7 +3,7 @@ import { googleSignInRedirect, isUsableEmail } from './google-account';
 
 const EMAIL = 'ana@tecba.edu.bo';
 
-describe('Cuenta de Google en las herramientas (ORION #26 y #41)', () => {
+describe('Cuenta de Google en las herramientas (ORION #26, #41 y #42)', () => {
   it('agrega el correo a la página de inicio de sesión de Google', () => {
     const url = 'https://accounts.google.com/ServiceLogin?service=writely&continue=https://docs.google.com/';
     const hinted = new URL(googleSignInRedirect(url, EMAIL)!);
@@ -14,16 +14,19 @@ describe('Cuenta de Google en las herramientas (ORION #26 y #41)', () => {
     expect(googleSignInRedirect('https://accounts.google.com/AccountChooser?continue=x', EMAIL)).toContain('Email=');
   });
 
-  it('Classroom: cambia el inicio "pasivo" (que termina en una página comercial) por el genérico, con o sin correo', () => {
-    const url = 'https://accounts.google.com/ServiceLogin?service=classroom&passive=1209600&continue=https://classroom.google.com/u/0/h';
+  it('inicio "pasivo": le quita `passive` para que Google pida la cuenta, con o sin correo', () => {
+    // Medido contra Google: sin sesión, abrir una app de Workspace pasa por este ServiceLogin "pasivo",
+    // que puede terminar en una página comercial bloqueada en el kiosko (ORION #41 y #42).
+    const url = 'https://accounts.google.com/ServiceLogin?service=wise&passive=1209600&osid=1&continue=https://docs.google.com/spreadsheets/u/0/';
     const withEmail = new URL(googleSignInRedirect(url, EMAIL)!);
-    expect(withEmail.searchParams.has('service')).toBe(false);
     expect(withEmail.searchParams.has('passive')).toBe(false);
-    expect(withEmail.searchParams.get('continue')).toBe('https://classroom.google.com/u/0/h');
-    expect(withEmail.searchParams.get('Email')).toBe(EMAIL);
-    // Sin correo (flujo local) también, para que no termine en una página bloqueada.
+    expect(withEmail.searchParams.get('login_hint')).toBe(EMAIL);
+    // El destino y el servicio no se tocan: la página dice a qué app se entra.
+    expect(withEmail.searchParams.get('continue')).toBe('https://docs.google.com/spreadsheets/u/0/');
+    expect(withEmail.searchParams.get('service')).toBe('wise');
+    // Sin correo (flujo local o sesión retomada) también se quita.
     const local = new URL(googleSignInRedirect(url, null)!);
-    expect(local.searchParams.has('service')).toBe(false);
+    expect(local.searchParams.has('passive')).toBe(false);
     expect(local.searchParams.has('Email')).toBe(false);
     // Sin bucles: la URL nueva ya no se vuelve a cambiar.
     expect(googleSignInRedirect(withEmail.toString(), EMAIL)).toBeNull();

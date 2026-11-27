@@ -59,6 +59,16 @@ describe('herramientas (ORION #14 a #16)', () => {
     expect([...WORKSPACE_LINKS, ...TOOL_LINKS].map(t => t.name)).toEqual(['Google Docs', 'Google Sheets', 'Google Slides', 'Google Drive', 'Google Classroom']);
   });
 
+  it('cada app de Workspace abre la página que pide la cuenta, no la raíz (ORION #42)', () => {
+    // Sin sesión, las raíces encadenan redirecciones y alguna cae en una página comercial bloqueada.
+    expect(WORKSPACE_LINKS.map(t => t.url)).toEqual([
+      'https://docs.google.com/document/u/0/',
+      'https://docs.google.com/spreadsheets/u/0/',
+      'https://docs.google.com/presentation/u/0/',
+      'https://drive.google.com/drive/my-drive',
+    ]);
+  });
+
   it('todas las herramientas están en la lista de sitios permitidos', () => {
     for (const tool of [...WORKSPACE_LINKS, ...TOOL_LINKS]) expect(isUrlAllowed(tool.url)).toBe(true);
   });

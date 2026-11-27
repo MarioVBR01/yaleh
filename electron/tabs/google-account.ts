@@ -3,10 +3,10 @@
  * @description Cuenta de Google en las herramientas (ORION #26).
  * - El .yaleh solo lleva el correo de la cuenta de la web (nunca contraseñas, cookies ni tokens).
  * - Las pestañas usan una partición propia en memoria (`TABS_PARTITION`): el estudiante inicia
- *   sesión una vez y Docs, Hojas, Presentaciones, Drive y Classroom la comparten durante la sesión.
+ *   sesión una vez y Docs, Hojas, Presentaciones y Drive la comparten durante la sesión.
  * - Cuando Google pide la cuenta, se agrega el correo a la página de inicio de sesión
- *   (`login_hint` y `Email`) para que aparezca ya completado. Probado con Docs, Hojas,
- *   Presentaciones, Drive y Classroom (ORION #41).
+ *   (`login_hint` y `Email`) para que aparezca ya completado. Probado contra Google con Electron
+ *   en Docs, Hojas, Presentaciones y Drive (ORION #41 y #42).
  * - Al terminar la sesión del kiosko se borra todo lo de la partición (se cierra la cuenta).
  */
 
@@ -23,9 +23,11 @@ export function isUsableEmail(value: unknown): value is string {
 /**
  * Ajusta la página de inicio de sesión de Google en las pestañas; devuelve la URL nueva o null si no
  * hay que redirigir (así no hay bucles: la URL nueva ya no cumple las condiciones).
- * - Classroom (ORION #41): sin sesión, Google lo manda a un inicio "pasivo" (`service=classroom`) que
- *   termina en una página comercial (edu.google.com, bloqueada en el kiosko). Se cambia por el inicio
- *   de sesión genérico con el mismo destino, que sí pide la cuenta. Aplica aunque no haya correo.
+ * - Inicio "pasivo" (ORION #41 y #42): con `passive`, Google solo comprueba si ya hay sesión y, si no
+ *   la hay, puede mandar a una página comercial que el kiosko bloquea (así se perdía Classroom en
+ *   edu.google.com). Se le quita `passive` para que muestre el inicio de sesión, conservando el
+ *   destino (`continue`) y el servicio (`service`, que pone el nombre de la app en la página).
+ *   Aplica aunque no haya correo.
  * - Con el correo del .yaleh, se agrega `login_hint` y `Email` para que aparezca ya escrito.
  */
 export function googleSignInRedirect(url: string, email: string | null): string | null {
@@ -38,8 +40,7 @@ export function googleSignInRedirect(url: string, email: string | null): string 
   if (parsed.protocol !== 'https:' || parsed.hostname !== 'accounts.google.com') return null;
   if (!SIGN_IN_PATHS.some(re => re.test(parsed.pathname))) return null;
   let changed = false;
-  if (/^\/ServiceLogin/i.test(parsed.pathname) && parsed.searchParams.get('service') === 'classroom') {
-    parsed.searchParams.delete('service');
+  if (/^\/ServiceLogin/i.test(parsed.pathname) && parsed.searchParams.has('passive')) {
     parsed.searchParams.delete('passive');
     changed = true;
   }

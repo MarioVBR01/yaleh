@@ -60,6 +60,7 @@ import { runSmokeTest } from './smoke';
 import { createSplash, SPLASH_MIN_MS } from './splash';
 import { TabManager } from './tabs/tab-manager';
 import { googleSignInRedirect, isUsableEmail, TABS_PARTITION } from './tabs/google-account';
+import { rememberBlockedFrame } from './tabs/blocked-frames';
 import { exportOfficeFile } from './office/export';
 import { clearSessionHistory, listSessionHistory } from './db/history';
 import { getProfileName, loadSettings, saveSettings, setProfileName } from './settings-store';
@@ -482,6 +483,8 @@ function guardSession(ses: Electron.Session, hintGoogleLogin: boolean): void {
     const isFrame = details.resourceType === 'mainFrame' || details.resourceType === 'subFrame';
     if (isFrame && !isFrameUrlAllowed(details.url, navigationContext)) {
       console.warn(`[red] Bloqueado (${details.resourceType}): ${details.url.slice(0, 120)}`);
+      // La pestaña lo explica con el host en lugar de quedarse en blanco (ORION #42).
+      if (details.resourceType === 'mainFrame') rememberBlockedFrame(details.webContentsId, details.url);
       callback({ cancel: true });
       return;
     }
