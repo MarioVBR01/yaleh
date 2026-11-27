@@ -1,8 +1,9 @@
 /**
  * @file StudyVisuals.tsx
- * @description Cómo se ven los resultados nuevos de Estudio (ORION #18): mapa mental, tabla de
- * datos e infografía tipo póster, armada por la app con los íconos y la marca de YALEH (el
- * encabezado oscuro no cambia con el tema). La presentación vive en SlideDeck.tsx.
+ * @description Cómo se ven los resultados nuevos de Estudio (ORION #18): tabla de datos e
+ * infografía tipo póster, armada por la app con los íconos y la marca de YALEH (el encabezado
+ * oscuro no cambia con el tema). El mapa mental vive en MindMapTree.tsx y la presentación en
+ * SlideDeck.tsx.
  * Se dibujan dentro del visor de Estudio: el título y las acciones ("Copiar", "Descargar .pptx")
  * van en el encabezado del visor, no aquí. `expanded` = el visor ocupa todo el ancho.
  */
@@ -10,32 +11,8 @@
 import type { ReactNode } from 'react';
 import { motion } from 'framer-motion';
 import { SLIDE_BRAND } from '@shared/presentation';
-import type { InfographicContent, MindMapContent, TableContent } from '../ai/study-items';
+import type { InfographicContent, TableContent } from '../ai/study-items';
 import { ICON_COMPONENTS as ICONS } from './study-icons';
-
-export function MindMap({ data, expanded = false }: { data: MindMapContent; expanded?: boolean }) {
-  return (
-    <div className="space-y-3" data-testid="mindmap">
-      <div className="mx-auto w-fit max-w-full px-4 py-2 rounded-xl bg-accent text-on-accent text-sm font-semibold text-center">
-        {data.central}
-      </div>
-      <div className={`grid gap-2 sm:grid-cols-2 ${expanded ? 'lg:grid-cols-3' : ''}`}>
-        {data.branches.map(branch => (
-          <div key={branch.label} className="rounded-xl border border-accent/40 bg-canvas p-2">
-            <p className="text-ink text-xs font-semibold mb-1">{branch.label}</p>
-            <div className="flex flex-wrap gap-1">
-              {branch.children.map(child => (
-                <span key={child} className="px-2 py-0.5 rounded-full bg-surface-raised text-[11px] text-ink-soft">
-                  {child}
-                </span>
-              ))}
-            </div>
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-}
 
 /** Texto separado por tabulaciones: se pega bien en una hoja de cálculo. */
 export function tableToTsv(data: TableContent): string {

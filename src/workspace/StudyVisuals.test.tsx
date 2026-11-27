@@ -1,6 +1,6 @@
 /**
- * ORION #18: mapa mental, tabla e infografía (Gemini, con conexión).
- * La presentación tiene sus propias pruebas en SlideDeck.test.tsx.
+ * ORION #18: tabla e infografía (Gemini, con conexión). El mapa mental y la presentación
+ * tienen sus propias pruebas en MindMapTree.test.tsx y SlideDeck.test.tsx.
  */
 
 import { fireEvent, render, screen } from '@testing-library/react';
@@ -9,7 +9,7 @@ import { initialState } from '../store/appStore';
 import { AppProvider } from '../context/AppContext';
 import { parseStudyOutput } from '../ai/study-items';
 import { createElectronMock, uninstallElectronMock } from '../test/electron-mock';
-import { DataTable, Infographic, MindMap, tableToTsv } from './StudyVisuals';
+import { DataTable, Infographic, tableToTsv } from './StudyVisuals';
 
 const generateStudyItem = vi.fn();
 vi.mock('../ai/gemini', async importOriginal => ({
@@ -41,12 +41,6 @@ describe('parseStudyOutput: tipos nuevos', () => {
 });
 
 describe('visualizaciones', () => {
-  it('mapa mental: tema central, ramas y subtemas', () => {
-    render(<MindMap data={{ central: 'Reptiles', branches: [{ label: 'Tipos', children: ['Tortugas', 'Iguanas'] }, { label: 'Hábitat', children: ['Mar'] }] }} />);
-    expect(screen.getByText('Reptiles')).toBeTruthy();
-    expect(screen.getByText('Iguanas')).toBeTruthy();
-  });
-
   it('tabla: encabezado fijo, filas alternadas y texto con tabulaciones para copiar', () => {
     render(<DataTable data={TABLE} />);
     expect(screen.getByText('Especie').closest('thead')!.className).toContain('sticky');

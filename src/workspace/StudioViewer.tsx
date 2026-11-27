@@ -13,7 +13,8 @@ import Markdown from './Markdown';
 import NotesBox from './NotesBox';
 import { Flashcards, Quiz } from './StudyPractice';
 import { PptxDownloadButton, Presentation } from './SlideDeck';
-import { DataTable, Infographic, MindMap } from './StudyVisuals';
+import MindMapTree from './MindMapTree';
+import { DataTable, Infographic } from './StudyVisuals';
 import { copyTextFor, itemDetail, itemTitle, STUDY_ICONS, timeAgo, type StudyItem } from './study-meta';
 import { useStudioViewer, useStudyKeys } from './studio-viewer';
 
@@ -124,7 +125,7 @@ function ViewerContent({ content, expanded }: { content: StudyContent; expanded:
     case 'flashcards':
       return <Flashcards cards={content.data.cards} expanded={expanded} />;
     case 'mindmap':
-      return <MindMap data={content.data} expanded={expanded} />;
+      return <MindMapTree data={content.data} expanded={expanded} />;
     case 'table':
       return <DataTable data={content.data} expanded={expanded} />;
     case 'infographic':
