@@ -3,7 +3,15 @@
  * @description Validación de los mensajes IPC: origen del remitente y argumentos.
  */
 
-import type { LocalAiRequest, LocalAiTask, LocalAiTurn, OfficeExportRequest, OfficeSlide } from '../../shared/ipc-types';
+import type { LocalAiRequest, LocalAiTask, LocalAiTurn, OfficeExportRequest } from '../../shared/ipc-types';
+import {
+  INFOGRAPHIC_ICONS,
+  SLIDE_LAYOUTS,
+  type InfographicIcon,
+  type PresentationContent,
+  type PresentationSlide,
+  type SlideLayout,
+} from '../../shared/presentation';
 
 export interface SenderTrust {
   /** URL `file://` del index.html de la interfaz empaquetada. */
@@ -115,30 +123,80 @@ export function parseBounds(value: unknown): { x: number; y: number; width: numb
   return { x, y, width, height };
 }
 
-const HEX_COLOR = /^#[0-9a-fA-F]{6}$/;
 const MAX_OFFICE_JSON = 10_000_000;
+/** Límites de la presentación: lo que cabe en una diapositiva sin desbordarse. */
+const MAX_SLIDES = 20;
+const MAX_TEXT = 600;
+const MAX_NOTES = 1_500;
+/** Los íconos llegan como PNG en data URL (los dibuja la interfaz). */
+const ICON_DATA_URL = /^data:image\/png;base64,[A-Za-z0-9+/]+={0,2}$/;
+const MAX_ICON_BYTES = 300 * 1024;
 
-/** Valida el pedido de exportación a .pptx (título, tamaño y forma de las diapositivas). */
+const text = (value: unknown, max = MAX_TEXT): string => (typeof value === 'string' ? value.slice(0, max) : '');
+const textList = (value: unknown, max = MAX_TEXT): string[] =>
+  (Array.isArray(value) ? value : []).filter((v): v is string => typeof v === 'string').map(v => v.slice(0, max));
+
+/** Una diapositiva del pedido: forma, diseño conocido y textos recortados. */
+function parseSlide(value: unknown): PresentationSlide {
+  const raw = value as Record<string, unknown> | null;
+  if (!raw || typeof raw !== 'object' || typeof raw.title !== 'string') throw new Error('Diapositiva no válida.');
+  const layout = ((SLIDE_LAYOUTS as readonly unknown[]).includes(raw.layout) ? raw.layout : 'bullets') as SlideLayout;
+  const icon = ((INFOGRAPHIC_ICONS as readonly unknown[]).includes(raw.icon) ? raw.icon : 'idea') as InfographicIcon;
+  const columns = (Array.isArray(raw.columns) ? raw.columns : [])
+    .map(c => c as Record<string, unknown>)
+    .filter(c => typeof c?.heading === 'string')
+    .map(c => ({ heading: text(c.heading), bullets: textList(c.bullets) }));
+  const stat = (raw.stat ?? {}) as Record<string, unknown>;
+  return {
+    layout,
+    title: text(raw.title),
+    icon,
+    bullets: textList(raw.bullets),
+    ...(columns.length === 2 ? { columns } : {}),
+    ...(typeof stat.value === 'string' ? { stat: { value: text(stat.value, 40), label: text(stat.label, 120) } } : {}),
+    ...(Array.isArray(raw.steps) ? { steps: textList(raw.steps) } : {}),
+    ...(typeof raw.quote === 'string' ? { quote: text(raw.quote) } : {}),
+    notes: text(raw.notes, MAX_NOTES),
+  };
+}
+
+function parseDeck(value: unknown): PresentationContent {
+  const deck = value as Record<string, unknown> | null;
+  if (!deck || typeof deck !== 'object' || typeof deck.title !== 'string') throw new Error('Presentación no válida.');
+  const slides = deck.slides;
+  if (!Array.isArray(slides) || slides.length === 0 || slides.length > MAX_SLIDES) throw new Error('Presentación no válida.');
+  return {
+    title: text(deck.title, 200),
+    subtitle: text(deck.subtitle, 300),
+    slides: slides.map(parseSlide),
+    takeaways: textList(deck.takeaways).slice(0, 6),
+  };
+}
+
+/** Íconos del deck: solo PNG en data URL y de menos de 300 KB. */
+function parseIcons(value: unknown): Partial<Record<InfographicIcon, string>> {
+  if (value === undefined || value === null) return {};
+  if (typeof value !== 'object') throw new Error('Íconos de la presentación no válidos.');
+  const icons: Partial<Record<InfographicIcon, string>> = {};
+  for (const [name, data] of Object.entries(value as Record<string, unknown>)) {
+    if (!(INFOGRAPHIC_ICONS as readonly unknown[]).includes(name)) throw new Error('Íconos de la presentación no válidos.');
+    if (typeof data !== 'string' || !ICON_DATA_URL.test(data)) throw new Error('Los íconos de la presentación deben ser PNG.');
+    if (data.length * 0.75 > MAX_ICON_BYTES) throw new Error('Un ícono de la presentación es demasiado grande.');
+    icons[name as InfographicIcon] = data;
+  }
+  return icons;
+}
+
+/** Valida el pedido de exportación a .pptx: título, tamaño, forma del deck e íconos. */
 export function parseOfficeRequest(value: unknown): OfficeExportRequest {
   const req = value as Record<string, unknown> | null;
   if (!req || typeof req !== 'object') throw new Error('Pedido de exportación no válido.');
   if (JSON.stringify(req).length > MAX_OFFICE_JSON) throw new Error('El archivo es demasiado grande para exportarlo.');
-  const title = typeof req.title === 'string' ? req.title.slice(0, 100) : 'Archivo';
-
-  if (req.kind === 'pptx') {
-    const slides = req.slides;
-    if (
-      !Array.isArray(slides) ||
-      slides.length === 0 ||
-      slides.length > 300 ||
-      !slides.every(s => {
-        const slide = s as Record<string, unknown>;
-        return typeof slide.title === 'string' && typeof slide.content === 'string' && typeof slide.background === 'string' && HEX_COLOR.test(slide.background);
-      })
-    ) {
-      throw new Error('Presentación no válida.');
-    }
-    return { kind: 'pptx', title, slides: slides as OfficeSlide[] };
-  }
-  throw new Error('Tipo de archivo no válido.');
+  if (req.kind !== 'pptx') throw new Error('Tipo de archivo no válido.');
+  return {
+    kind: 'pptx',
+    title: typeof req.title === 'string' ? req.title.slice(0, 100) : 'Archivo',
+    deck: parseDeck(req.deck),
+    icons: parseIcons(req.icons),
+  };
 }

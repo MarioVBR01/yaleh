@@ -5,6 +5,7 @@
  */
 
 import type { HistoryFilter } from './history-filter';
+import type { InfographicIcon, PresentationContent } from './presentation';
 import type { SettingsPatch, SettingsSnapshot } from './settings';
 
 /** Canales invocables desde la interfaz (ipcRenderer.invoke → ipcMain.handle). */
@@ -161,15 +162,17 @@ export interface SessionHistoryEntry {
   files: string[];
 }
 
-export interface OfficeSlide {
+/**
+ * Exportación a .pptx de la presentación generada por Gemini (los editores de ofimática se
+ * eliminaron, ORION #12). El contenido va tal como lo validó la interfaz y los íconos como PNG
+ * (data URL), porque PptxGenJS no dibuja SVG y el proceso principal no tiene DOM.
+ */
+export type OfficeExportRequest = {
+  kind: 'pptx';
   title: string;
-  content: string;
-  /** Color de fondo, #rrggbb. */
-  background: string;
-}
-
-/** Exportación a .pptx (la usará la presentación generada por Gemini; los editores se eliminaron, ORION #12). */
-export type OfficeExportRequest = { kind: 'pptx'; title: string; slides: OfficeSlide[] };
+  deck: PresentationContent;
+  icons: Partial<Record<InfographicIcon, string>>;
+};
 
 /** Ruta del archivo guardado en la carpeta de exportaciones, o el motivo del error. */
 export type OfficeExportResult = { ok: true; path: string } | { ok: false; message: string };

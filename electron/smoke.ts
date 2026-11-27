@@ -45,10 +45,19 @@ const SESSION_FILE_SCRIPT = `(async () => {
   return { expiredRejected: !r1.ok && /caducó/.test(r1.message), invalidRejected: !r2.ok, stillIdle: state.status === 'idle' };
 })()`;
 
-/** Exporta una presentación (.pptx) por IPC (la guarda el proceso principal). */
+/** Exporta una presentación (.pptx) por IPC (la guarda el proceso principal, con el tema de YALEH). */
 const OFFICE_SCRIPT = `(async () => {
   const api = window.electronAPI;
-  const deck = await api.exportOffice({ kind: 'pptx', title: 'Prueba', slides: [{ title: 'Uno', content: 'Dos', background: '#1e293b' }] });
+  const content = {
+    title: 'Prueba',
+    subtitle: 'Prueba de humo',
+    slides: [
+      { layout: 'bullets', title: 'Uno', icon: 'idea', bullets: ['Dos', 'Tres'], notes: 'Qué explicar aquí.' },
+      { layout: 'steps', title: 'Pasos', icon: 'target', bullets: [], steps: ['Leer', 'Resumir', 'Repasar'], notes: '' },
+    ],
+    takeaways: ['Una idea para recordar'],
+  };
+  const deck = await api.exportOffice({ kind: 'pptx', title: 'Prueba', deck: content, icons: {} });
   return { deck };
 })()`;
 

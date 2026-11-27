@@ -10,7 +10,7 @@ import { getAI, getGenerativeModel, GoogleAIBackend, Schema, type Content, type 
 import { AI } from '@shared/config';
 import { getFirebaseApp } from '../firebase/app';
 import type { SearchResult } from './search';
-import { INFOGRAPHIC_ICONS, parseStudyOutput, type StudyContent, type StudyKind } from './study-items';
+import { INFOGRAPHIC_ICONS, SLIDE_LAYOUTS, parseStudyOutput, type StudyContent, type StudyKind } from './study-items';
 
 export interface SourceText {
   name: string;
@@ -111,6 +111,7 @@ export async function askTutor(
 // ─── Estudio: salida estructurada ────────────────────────────────────────────
 
 const ICON_LIST = INFOGRAPHIC_ICONS.join(', ');
+const LAYOUT_LIST = SLIDE_LAYOUTS.join(', ');
 
 const SCHEMAS: Record<Exclude<StudyKind, 'report'>, Schema> = {
   summary: Schema.object({
@@ -194,12 +195,31 @@ const SCHEMAS: Record<Exclude<StudyKind, 'report'>, Schema> = {
   presentation: Schema.object({
     properties: {
       title: Schema.string(),
+      subtitle: Schema.string({ description: 'Una frase' }),
       slides: Schema.array({
-        description: 'Entre 5 y 8 diapositivas',
+        description: 'Entre 6 y 9 diapositivas',
         items: Schema.object({
-          properties: { title: Schema.string(), bullets: Schema.array({ items: Schema.string(), description: 'Entre 2 y 5 viñetas' }) },
+          properties: {
+            layout: Schema.string({ description: `Diseño de la diapositiva. Uno de: ${LAYOUT_LIST}` }),
+            title: Schema.string(),
+            icon: Schema.string({ description: `Uno de: ${ICON_LIST}` }),
+            bullets: Schema.array({ items: Schema.string(), description: 'Entre 2 y 4 viñetas de máximo 12 palabras' }),
+            notes: Schema.string({ description: 'Notas del orador: 2 a 4 oraciones sobre qué explicar aquí' }),
+            columns: Schema.array({
+              description: "Solo con layout 'two-columns': exactamente 2 columnas",
+              items: Schema.object({ properties: { heading: Schema.string(), bullets: Schema.array({ items: Schema.string() }) } }),
+            }),
+            stat: Schema.object({
+              description: "Solo con layout 'big-number': una cifra real de las fuentes",
+              properties: { value: Schema.string({ description: 'La cifra, corta' }), label: Schema.string({ description: 'Qué mide' }) },
+            }),
+            steps: Schema.array({ items: Schema.string(), description: "Solo con layout 'steps': entre 3 y 5 pasos cortos" }),
+            quote: Schema.string({ description: "Solo con layout 'quote': una frase o idea central de las fuentes" }),
+          },
+          optionalProperties: ['columns', 'stat', 'steps', 'quote'],
         }),
       }),
+      takeaways: Schema.array({ items: Schema.string(), description: '3 ideas para la diapositiva "Para recordar"' }),
     },
   }),
 };
@@ -219,7 +239,12 @@ const PROMPTS: Record<StudyKind, string> = {
     'Genera una tabla de datos con la información clave de las fuentes (conceptos, fechas, cifras, comparaciones): un título, entre 2 y 5 columnas y entre 4 y 10 filas. Celdas breves.',
   infographic: `Genera el contenido de una infografía simple de las fuentes: título, subtítulo de una frase, entre 2 y 4 datos destacados (valor corto y etiqueta) y entre 3 y 5 puntos clave de una frase. A cada dato y punto asígnale un ícono de esta lista: ${INFOGRAPHIC_ICONS.join(', ')}.`,
   presentation:
-    'Genera el esquema de una presentación sobre las fuentes: título y entre 5 y 8 diapositivas, cada una con un título y entre 2 y 5 viñetas breves.',
+    'Genera una presentación sobre las fuentes: título, subtítulo de una frase y entre 6 y 9 diapositivas. ' +
+    'Varía el diseño (layout) según el contenido de cada diapositiva: "two-columns" si hay una comparación, "steps" si hay un proceso o una ' +
+    'secuencia, "big-number" solo si las fuentes tienen una cifra real (nunca inventes cifras) y como máximo una "quote" con una frase o idea ' +
+    'central de las fuentes; el resto, "bullets". Las viñetas son de máximo 12 palabras. En "notes" escribe las notas del orador: qué explicar ' +
+    'en esa diapositiva, en 2 a 4 oraciones. A cada diapositiva asígnale un ícono de esta lista: ' +
+    `${ICON_LIST}. Agrega 3 ideas en "takeaways" para la diapositiva "Para recordar".`,
 };
 
 export async function generateStudyItem(kind: StudyKind, sources: SourceText[]): Promise<StudyContent> {

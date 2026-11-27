@@ -1,30 +1,13 @@
 /**
  * @file StudyVisuals.tsx
- * @description Cómo se ven los resultados nuevos de Estudio (ORION #18): mapa mental, tabla de datos,
- * infografía armada por la app con íconos y presentación (se descarga como .pptx).
+ * @description Cómo se ven los resultados nuevos de Estudio (ORION #18): mapa mental, tabla de
+ * datos e infografía armada por la app con íconos. La presentación vive en SlideDeck.tsx.
  * Se dibujan dentro del visor de Estudio: el título y las acciones ("Copiar", "Descargar .pptx")
  * van en el encabezado del visor, no aquí. `expanded` = el visor ocupa todo el ancho.
  */
 
-import { useState } from 'react';
-import {
-  AlertTriangle,
-  BarChart3,
-  BookOpen,
-  Calendar,
-  CheckCircle2,
-  Clock,
-  Download,
-  FlaskConical,
-  Globe,
-  Lightbulb,
-  Target,
-  Users,
-  Wallet,
-  type LucideIcon,
-} from 'lucide-react';
-import type { InfographicContent, InfographicIcon, MindMapContent, PresentationContent, TableContent } from '../ai/study-items';
-import { getElectronAPI } from '../lib/electron';
+import type { InfographicContent, MindMapContent, TableContent } from '../ai/study-items';
+import { ICON_COMPONENTS as ICONS } from './study-icons';
 
 export function MindMap({ data, expanded = false }: { data: MindMapContent; expanded?: boolean }) {
   return (
@@ -84,20 +67,6 @@ export function DataTable({ data, expanded = false }: { data: TableContent; expa
   );
 }
 
-const ICONS: Record<InfographicIcon, LucideIcon> = {
-  book: BookOpen,
-  clock: Clock,
-  chart: BarChart3,
-  idea: Lightbulb,
-  target: Target,
-  people: Users,
-  globe: Globe,
-  check: CheckCircle2,
-  warning: AlertTriangle,
-  calendar: Calendar,
-  money: Wallet,
-  science: FlaskConical,
-};
 
 export function Infographic({ data, expanded = false }: { data: InfographicContent; expanded?: boolean }) {
   return (
@@ -131,91 +100,5 @@ export function Infographic({ data, expanded = false }: { data: InfographicConte
         })}
       </ul>
     </div>
-  );
-}
-
-/** Colores de fondo de las diapositivas (los mismos tonos oscuros de la app). */
-const SLIDE_BACKGROUNDS = ['#1e293b', '#1e3a8a', '#0f172a'];
-
-/** Las dos últimas carpetas de la ruta ("Documentos\YALEH"), para no mostrar la ruta larga. */
-export function savedFolderLabel(filePath: string): string {
-  const parts = filePath.split(/[\\/]/).slice(0, -1);
-  return parts.slice(-2).join('\\') || filePath;
-}
-
-/**
- * Descarga la presentación como .pptx (lo guarda el proceso principal en la carpeta de
- * exportaciones). Vive en el encabezado del visor: el texto va en una sola línea y la ruta
- * completa queda en la ayuda emergente.
- */
-export function PptxDownloadButton({ data, className }: { data: PresentationContent; className?: string }) {
-  const api = getElectronAPI();
-  const [status, setStatus] = useState<{ ok: boolean; text: string; title: string } | null>(null);
-  const [busy, setBusy] = useState(false);
-
-  const download = async () => {
-    if (!api) return;
-    setBusy(true);
-    setStatus(null);
-    try {
-      const result = await api.exportOffice({
-        kind: 'pptx',
-        title: data.title,
-        slides: [
-          { title: data.title, content: '', background: SLIDE_BACKGROUNDS[1] },
-          ...data.slides.map((s, i) => ({
-            title: s.title,
-            content: s.bullets.map(b => `• ${b}`).join('\n'),
-            background: SLIDE_BACKGROUNDS[i % 2 === 0 ? 0 : 2],
-          })),
-        ],
-      });
-      setStatus(
-        result.ok
-          ? { ok: true, text: `Guardada en ${savedFolderLabel(result.path)}`, title: result.path }
-          : { ok: false, text: result.message, title: result.message }
-      );
-    } catch {
-      setStatus({ ok: false, text: 'No se pudo guardar la presentación.', title: '' });
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  if (!api) return null;
-  return (
-    <>
-      <button onClick={() => void download()} disabled={busy} className={className} title="Guardar la presentación como .pptx">
-        <Download size={12} /> <span className="whitespace-nowrap">{busy ? 'Guardando…' : 'Descargar .pptx'}</span>
-      </button>
-      {status && (
-        <span
-          role={status.ok ? 'status' : 'alert'}
-          title={status.title}
-          className={`text-[11px] truncate max-w-[18ch] flex-shrink-0 ${status.ok ? 'text-success' : 'text-danger'}`}
-        >
-          {status.text}
-        </span>
-      )}
-    </>
-  );
-}
-
-export function Presentation({ data, expanded = false }: { data: PresentationContent; expanded?: boolean }) {
-  return (
-    <ol className={`grid gap-2 ${expanded ? 'md:grid-cols-2' : ''}`} data-testid="presentation">
-      {data.slides.map((slide, i) => (
-        <li key={i} className="rounded-lg border border-line bg-canvas p-2.5">
-          <p className="text-ink text-[13px] font-semibold">
-            {i + 1}. {slide.title}
-          </p>
-          <ul className="list-disc pl-5 text-[12px] text-ink-soft">
-            {slide.bullets.map(b => (
-              <li key={b}>{b}</li>
-            ))}
-          </ul>
-        </li>
-      ))}
-    </ol>
   );
 }

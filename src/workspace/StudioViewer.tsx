@@ -12,7 +12,8 @@ import type { StudyContent } from '../ai/study-items';
 import Markdown from './Markdown';
 import NotesBox from './NotesBox';
 import { Flashcards, Quiz } from './StudyPractice';
-import { DataTable, Infographic, MindMap, PptxDownloadButton, Presentation } from './StudyVisuals';
+import { PptxDownloadButton, Presentation } from './SlideDeck';
+import { DataTable, Infographic, MindMap } from './StudyVisuals';
 import { copyTextFor, itemDetail, itemTitle, STUDY_ICONS, timeAgo, type StudyItem } from './study-meta';
 import { useStudioViewer, useStudyKeys } from './studio-viewer';
 

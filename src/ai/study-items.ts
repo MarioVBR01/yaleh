@@ -6,6 +6,20 @@
  * Mapa mental, tabla, infografía y presentación: ORION #18.
  */
 
+import {
+  INFOGRAPHIC_ICONS,
+  SLIDE_LAYOUTS,
+  type InfographicIcon,
+  type PresentationContent,
+  type PresentationSlide,
+  type SlideLayout,
+} from '@shared/presentation';
+
+// Los tipos de la presentación y los íconos viven en shared/: el proceso principal los necesita
+// para armar el .pptx con la misma secuencia de diapositivas que la vista previa.
+export { INFOGRAPHIC_ICONS, SLIDE_LAYOUTS };
+export type { InfographicIcon, PresentationContent, PresentationSlide, SlideLayout };
+
 export type StudyKind = 'summary' | 'quiz' | 'flashcards' | 'report' | 'mindmap' | 'table' | 'infographic' | 'presentation';
 
 export interface SummaryContent {
@@ -42,22 +56,12 @@ export interface TableContent {
   rows: string[][];
 }
 
-/** Íconos que la app sabe dibujar en la infografía. */
-export const INFOGRAPHIC_ICONS = ['book', 'clock', 'chart', 'idea', 'target', 'people', 'globe', 'check', 'warning', 'calendar', 'money', 'science'] as const;
-export type InfographicIcon = (typeof INFOGRAPHIC_ICONS)[number];
-
 /** Infografía simple: datos destacados y puntos clave, cada uno con un ícono. */
 export interface InfographicContent {
   title: string;
   subtitle: string;
   stats: { icon: InfographicIcon; value: string; label: string }[];
   points: { icon: InfographicIcon; text: string }[];
-}
-
-/** Esquema de diapositivas (se descarga como .pptx). */
-export interface PresentationContent {
-  title: string;
-  slides: { title: string; bullets: string[] }[];
 }
 
 export type StudyContent =
@@ -84,6 +88,47 @@ export const STUDY_LABELS: Record<StudyKind, string> = {
 export class InvalidStudyOutputError extends Error {}
 
 const isText = (value: unknown): value is string => typeof value === 'string' && value.trim().length > 0;
+
+/** Ícono válido, o `idea` si la IA inventó uno. */
+const toIcon = (value: unknown): InfographicIcon =>
+  (INFOGRAPHIC_ICONS as readonly unknown[]).includes(value) ? (value as InfographicIcon) : 'idea';
+
+/**
+ * Una diapositiva. Tolerante a propósito: si le falta lo que pide su diseño (por ejemplo
+ * `big-number` sin `stat`) o no trae `layout`, se dibuja como `bullets`. Así una presentación
+ * con la forma anterior (solo `title` y `bullets`) sigue siendo válida.
+ */
+function parseSlide(raw: Record<string, unknown>): PresentationSlide {
+  const strings = (value: unknown) => (Array.isArray(value) ? value.filter(isText) : []) as string[];
+  const bullets = strings(raw.bullets);
+  const steps = strings(raw.steps);
+  const quote = isText(raw.quote) ? raw.quote : undefined;
+  const statRaw = (raw.stat ?? {}) as Record<string, unknown>;
+  const stat = isText(statRaw.value) ? { value: statRaw.value, label: isText(statRaw.label) ? statRaw.label : '' } : undefined;
+  const columns = (Array.isArray(raw.columns) ? raw.columns : [])
+    .map(c => c as Record<string, unknown>)
+    .filter(c => isText(c.heading))
+    .map(c => ({ heading: c.heading as string, bullets: strings(c.bullets) }));
+
+  const asked = (SLIDE_LAYOUTS as readonly unknown[]).includes(raw.layout) ? (raw.layout as SlideLayout) : 'bullets';
+  const complete =
+    (asked === 'two-columns' && columns.length === 2) ||
+    (asked === 'big-number' && stat !== undefined) ||
+    (asked === 'steps' && steps.length >= 2) ||
+    (asked === 'quote' && quote !== undefined);
+
+  return {
+    layout: complete ? asked : 'bullets',
+    title: raw.title as string,
+    icon: toIcon(raw.icon),
+    bullets,
+    ...(columns.length === 2 ? { columns } : {}),
+    ...(stat ? { stat } : {}),
+    ...(steps.length > 0 ? { steps } : {}),
+    ...(quote ? { quote } : {}),
+    notes: isText(raw.notes) ? raw.notes : '',
+  };
+}
 
 /** Valida la respuesta del modelo. Lanza InvalidStudyOutputError si no tiene la forma esperada. */
 export function parseStudyOutput(kind: StudyKind, raw: string): StudyContent {
@@ -150,7 +195,7 @@ export function parseStudyOutput(kind: StudyKind, raw: string): StudyContent {
   }
 
   if (kind === 'infographic') {
-    const icon = (v: unknown): InfographicIcon => ((INFOGRAPHIC_ICONS as readonly unknown[]).includes(v) ? (v as InfographicIcon) : 'idea');
+    const icon = toIcon;
     const stats = (Array.isArray(obj.stats) ? obj.stats : [])
       .map(x => x as Record<string, unknown>)
       .filter(x => isText(x.value) && isText(x.label))
@@ -167,9 +212,17 @@ export function parseStudyOutput(kind: StudyKind, raw: string): StudyContent {
     const slides = (Array.isArray(obj.slides) ? obj.slides : [])
       .map(x => x as Record<string, unknown>)
       .filter(x => isText(x.title))
-      .map(x => ({ title: x.title as string, bullets: (Array.isArray(x.bullets) ? x.bullets : []).filter(isText) as string[] }));
+      .map(parseSlide);
     if (!isText(obj.title) || slides.length === 0) throw new InvalidStudyOutputError('La presentación no tiene título o diapositivas.');
-    return { kind, data: { title: obj.title, slides } };
+    return {
+      kind,
+      data: {
+        title: obj.title,
+        subtitle: isText(obj.subtitle) ? obj.subtitle : '',
+        slides,
+        takeaways: (Array.isArray(obj.takeaways) ? obj.takeaways : []).filter(isText) as string[],
+      },
+    };
   }
 
   const cards = (Array.isArray(obj.cards) ? obj.cards : [])
