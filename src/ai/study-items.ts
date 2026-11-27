@@ -58,12 +58,16 @@ export interface TableContent {
   rows: string[][];
 }
 
-/** Infografía simple: datos destacados y puntos clave, cada uno con un ícono. */
+/** Infografía tipo póster: datos destacados, puntos clave y, si las fuentes lo traen, pasos. */
 export interface InfographicContent {
   title: string;
   subtitle: string;
   stats: { icon: InfographicIcon; value: string; label: string }[];
   points: { icon: InfographicIcon; text: string }[];
+  /** Pasos de un proceso, si las fuentes describen uno. */
+  steps?: string[];
+  /** Una frase para recordar, al cierre del póster. */
+  takeaway?: string;
 }
 
 export type StudyContent =
@@ -207,8 +211,19 @@ export function parseStudyOutput(kind: StudyKind, raw: string): StudyContent {
       .map(x => x as Record<string, unknown>)
       .filter(x => isText(x.text))
       .map(x => ({ icon: icon(x.icon), text: x.text as string }));
+    const steps = (Array.isArray(obj.steps) ? obj.steps : []).filter(isText) as string[];
     if (!isText(obj.title) || stats.length + points.length < 2) throw new InvalidStudyOutputError('La infografía no tiene título o datos.');
-    return { kind, data: { title: obj.title, subtitle: isText(obj.subtitle) ? obj.subtitle : '', stats, points } };
+    return {
+      kind,
+      data: {
+        title: obj.title,
+        subtitle: isText(obj.subtitle) ? obj.subtitle : '',
+        stats,
+        points,
+        ...(steps.length >= 2 ? { steps } : {}),
+        ...(isText(obj.takeaway) ? { takeaway: obj.takeaway } : {}),
+      },
+    };
   }
 
   if (kind === 'presentation') {

@@ -176,22 +176,25 @@ const SCHEMAS: Record<Exclude<StudyKind, 'report'>, Schema> = {
       title: Schema.string(),
       subtitle: Schema.string(),
       stats: Schema.array({
-        description: 'Entre 2 y 4 datos destacados',
+        description: 'Entre 3 y 4 datos destacados',
         items: Schema.object({
           properties: {
             icon: Schema.string({ description: `Uno de: ${ICON_LIST}` }),
-            value: Schema.string({ description: 'Valor corto (número, fecha o palabra)' }),
+            value: Schema.string({ description: 'Valor corto (número, fecha o palabra); nunca inventes cifras' }),
             label: Schema.string(),
           },
         }),
       }),
       points: Schema.array({
-        description: 'Entre 3 y 5 puntos clave',
+        description: 'Entre 4 y 6 puntos clave',
         items: Schema.object({
           properties: { icon: Schema.string({ description: `Uno de: ${ICON_LIST}` }), text: Schema.string() },
         }),
       }),
+      steps: Schema.array({ items: Schema.string(), description: 'Entre 3 y 5 pasos cortos, solo si las fuentes describen un proceso' }),
+      takeaway: Schema.string({ description: 'Una frase para recordar' }),
     },
+    optionalProperties: ['steps', 'takeaway'],
   }),
   presentation: Schema.object({
     properties: {
@@ -239,7 +242,11 @@ const PROMPTS: Record<StudyKind, string> = {
     'Genera un mapa mental de las fuentes: un tema central breve, entre 3 y 6 ramas con los temas principales y, en cada rama, entre 2 y 4 subtemas cortos (pocas palabras).',
   table:
     'Genera una tabla de datos con la información clave de las fuentes (conceptos, fechas, cifras, comparaciones): un título, entre 2 y 5 columnas y entre 4 y 10 filas. Celdas breves.',
-  infographic: `Genera el contenido de una infografía simple de las fuentes: título, subtítulo de una frase, entre 2 y 4 datos destacados (valor corto y etiqueta) y entre 3 y 5 puntos clave de una frase. A cada dato y punto asígnale un ícono de esta lista: ${INFOGRAPHIC_ICONS.join(', ')}.`,
+  infographic:
+    'Genera el contenido de una infografía de las fuentes: título, subtítulo de una frase, 3 o 4 datos destacados (valor corto y etiqueta) y ' +
+    'entre 4 y 6 puntos clave de una frase. No inventes cifras: si las fuentes no tienen números, el valor puede ser una palabra o una fecha. ' +
+    'Si las fuentes describen un proceso, agrega entre 3 y 5 pasos cortos en "steps". En "takeaway" escribe una frase para recordar. ' +
+    `A cada dato y punto asígnale un ícono de esta lista: ${ICON_LIST}.`,
   presentation:
     'Genera una presentación sobre las fuentes: título, subtítulo de una frase y entre 6 y 9 diapositivas. ' +
     'Varía el diseño (layout) según el contenido de cada diapositiva: "two-columns" si hay una comparación, "steps" si hay un proceso o una ' +
