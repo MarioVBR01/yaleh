@@ -131,6 +131,7 @@ const SCHEMAS: Record<Exclude<StudyKind, 'report'>, Schema> = {
             options: Schema.array({ items: Schema.string(), description: 'Exactamente 4 opciones' }),
             correctIndex: Schema.integer({ description: 'Índice (0 a 3) de la opción correcta' }),
             explanation: Schema.string({ description: 'Por qué es la respuesta correcta' }),
+            hint: Schema.string({ description: 'Pista que orienta sin decir la respuesta' }),
           },
         }),
       }),
@@ -229,7 +230,8 @@ const PROMPTS: Record<StudyKind, string> = {
   quiz:
     'Genera un cuestionario de opción múltiple sobre las fuentes, con 4 opciones por pregunta y la explicación de la respuesta correcta. ' +
     'Los distractores (las opciones incorrectas) deben ser plausibles y del mismo tema de la pregunta; nunca uses como opción nombres de ' +
-    'personas que no tengan relación con la pregunta (autores del documento, docentes o estudiantes).',
+    'personas que no tengan relación con la pregunta (autores del documento, docentes o estudiantes). ' +
+    'En "hint" escribe una pista que oriente sin decir la respuesta.',
   flashcards: 'Genera tarjetas de estudio (anverso y reverso) con los conceptos más importantes de las fuentes.',
   report:
     'Redacta un informe académico en markdown sobre las fuentes: introducción, desarrollo por secciones con títulos, conclusiones. Menciona las fuentes por su nombre. Sin enlaces.',

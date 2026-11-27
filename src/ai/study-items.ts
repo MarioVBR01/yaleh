@@ -33,6 +33,8 @@ export interface QuizQuestion {
   options: string[];
   correctIndex: number;
   explanation: string;
+  /** Pista que orienta sin decir la respuesta. Solo la da Gemini: con IA Local no hay. */
+  hint?: string;
 }
 
 export interface QuizContent {
@@ -171,6 +173,7 @@ export function parseStudyOutput(kind: StudyKind, raw: string): StudyContent {
         options: q.options as string[],
         correctIndex: q.correctIndex as number,
         explanation: isText(q.explanation) ? q.explanation : '',
+        ...(isText(q.hint) ? { hint: q.hint } : {}),
       }));
     if (questions.length === 0) throw new InvalidStudyOutputError('El cuestionario no tiene preguntas válidas.');
     return { kind, data: { questions } };
