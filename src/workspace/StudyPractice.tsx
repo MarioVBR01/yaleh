@@ -5,12 +5,28 @@
  * Se ven en el visor de la columna Estudio y, más grandes, en el visor expandido.
  */
 
-import { useState } from 'react';
-import { Check, Lightbulb, RotateCcw, X } from 'lucide-react';
+import { useRef, useState } from 'react';
+import { motion } from 'framer-motion';
+import { Check, ChevronLeft, ChevronRight, Lightbulb, RotateCcw, Shuffle, X } from 'lucide-react';
 import type { QuizQuestion } from '../ai/study-items';
 import { useStudyKeys } from './studio-viewer';
 
 const LETTERS = 'ABCD';
+
+/** Si el estudiante dijo que la sabía o que no. */
+type Mark = 'known' | 'unknown';
+
+const NAV = 'w-8 h-8 flex items-center justify-center rounded-lg text-ink-muted hover:text-ink hover:bg-surface-raised flex-shrink-0';
+
+/** Orden al azar (Fisher-Yates), para el botón "Mezclar". */
+function shuffled(indices: number[]): number[] {
+  const list = [...indices];
+  for (let i = list.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [list[i], list[j]] = [list[j], list[i]];
+  }
+  return list;
+}
 
 /** Botón de las acciones: "Siguiente", "Repasar las falladas", "Volver a empezar". */
 const ACTION =
@@ -193,34 +209,152 @@ export function Quiz({ questions, expanded = false }: { questions: QuizQuestion[
 }
 
 export function Flashcards({ cards, expanded = false }: { cards: { front: string; back: string }[]; expanded?: boolean }) {
-  const [index, setIndex] = useState(0);
+  /** Tarjetas de esta vuelta y en qué orden (al mezclar cambia el orden). */
+  const [round, setRound] = useState(() => cards.map((_, i) => i));
+  const [position, setPosition] = useState(0);
   const [flipped, setFlipped] = useState(false);
-  const card = cards[index];
-  const go = (delta: number) => {
+  const [marks, setMarks] = useState<Record<number, Mark>>({});
+  const [done, setDone] = useState(false);
+  const cardRef = useRef<HTMLButtonElement>(null);
+
+  const card = cards[round[Math.min(position, round.length - 1)]];
+  const marked = round.filter(i => marks[i] !== undefined);
+  const known = round.filter(i => marks[i] === 'known');
+  const unknown = round.filter(i => marks[i] === 'unknown');
+
+  const move = (delta: number) => {
     setFlipped(false);
-    setIndex(i => (i + delta + cards.length) % cards.length);
+    setPosition(p => (p + delta + round.length) % round.length);
   };
+
+  const mark = (value: Mark) => {
+    setMarks(prev => ({ ...prev, [round[position]]: value }));
+    setFlipped(false);
+    if (position + 1 >= round.length) setDone(true);
+    else setPosition(position + 1);
+  };
+
+  const restart = (indices: number[], shuffle = false) => {
+    setRound(shuffle ? shuffled(indices) : indices);
+    setPosition(0);
+    setFlipped(false);
+    setMarks({});
+    setDone(false);
+  };
+
+  useStudyKeys(event => {
+    if (done) return;
+    if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+      event.preventDefault();
+      move(event.key === 'ArrowLeft' ? -1 : 1);
+      return;
+    }
+    // Con el foco en la tarjeta, Espacio y Enter ya la activan: no hay que voltearla dos veces.
+    if ((event.key === ' ' || event.key === 'Enter') && event.target !== cardRef.current) {
+      event.preventDefault();
+      setFlipped(f => !f);
+    }
+  });
+
+  if (done) {
+    return (
+      <div className="space-y-4" data-testid="flashcards">
+        <div className="rounded-2xl bg-surface-raised p-5 text-center">
+          <p className={`font-display font-bold text-ink ${expanded ? 'text-3xl' : 'text-2xl'}`}>
+            Sabías {known.length} de {round.length}
+          </p>
+          <p className="text-[13px] text-ink-muted mt-1.5">{resultMessage(known.length / round.length)}</p>
+        </div>
+        <div className="flex flex-wrap gap-2 justify-center">
+          {unknown.length > 0 && (
+            <button onClick={() => restart(unknown)} className={ACTION}>
+              Repasar las {unknown.length} que no sabías
+            </button>
+          )}
+          <button onClick={() => restart(cards.map((_, i) => i))} className={ACTION_SOFT}>
+            <RotateCcw size={14} /> Volver a empezar
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   return (
-    <div data-testid="flashcards">
+    <div className="space-y-3" data-testid="flashcards">
+      <div className="space-y-2">
+        <div className="flex items-baseline justify-between gap-2 text-[12.5px] text-ink-muted">
+          <span className="font-mono">
+            {position + 1} / {round.length}
+          </span>
+          <span className="flex items-center gap-2" data-testid="flashcards-score">
+            <span className="text-danger">✗ {unknown.length}</span>
+            <span className="text-ink-subtle">·</span>
+            <span className="text-success">✓ {known.length}</span>
+          </span>
+        </div>
+        <Progress value={marked.length / round.length} />
+      </div>
+
       <button
+        ref={cardRef}
         onClick={() => setFlipped(f => !f)}
-        className={`w-full p-4 rounded-xl bg-canvas border border-line text-ink text-center ${expanded ? 'min-h-52 text-base' : 'min-h-28 text-sm'}`}
-        title="Voltear tarjeta"
+        aria-pressed={flipped}
+        aria-label={flipped ? 'Respuesta: clic para ver la pregunta' : 'Pregunta: clic para ver la respuesta'}
+        className="block w-full text-left"
+        style={{ perspective: 1200 }}
       >
-        <span className="block text-[10px] text-ink-subtle mb-1">{flipped ? 'Respuesta' : 'Pregunta'} · clic para voltear</span>
-        {flipped ? card.back : card.front}
+        <motion.div
+          animate={{ rotateY: flipped ? 180 : 0 }}
+          transition={{ duration: 0.45, ease: 'easeInOut' }}
+          style={{ position: 'relative', transformStyle: 'preserve-3d', aspectRatio: '3 / 2', width: '100%' }}
+        >
+          <CardFace label="Pregunta" text={card.front} expanded={expanded} />
+          <CardFace label="Respuesta" text={card.back} expanded={expanded} back />
+        </motion.div>
       </button>
-      <div className="flex items-center justify-between mt-2 text-xs text-ink-muted">
-        <button onClick={() => go(-1)} className="px-2 py-1 hover:text-ink">
-          ← Anterior
+
+      <div className="flex items-center justify-between gap-2">
+        <button onClick={() => move(-1)} aria-label="Tarjeta anterior" className={NAV}>
+          <ChevronLeft size={16} />
         </button>
-        <span>
-          {index + 1} / {cards.length}
-        </span>
-        <button onClick={() => go(1)} className="px-2 py-1 hover:text-ink">
-          Siguiente →
+        {flipped ? (
+          <div className="flex gap-2">
+            <button onClick={() => mark('unknown')} className={`${ACTION_SOFT} text-danger border-danger/50 hover:border-danger`}>
+              <X size={14} /> No la sé
+            </button>
+            <button onClick={() => mark('known')} className={`${ACTION_SOFT} text-success border-success/50 hover:border-success`}>
+              <Check size={14} /> La sé
+            </button>
+          </div>
+        ) : (
+          <p className="text-[12px] text-ink-subtle">Clic o Espacio para voltear</p>
+        )}
+        <button onClick={() => move(1)} aria-label="Tarjeta siguiente" className={NAV}>
+          <ChevronRight size={16} />
         </button>
       </div>
+
+      <div className="flex justify-center gap-2">
+        <button onClick={() => restart(round, true)} className={ACTION_SOFT}>
+          <Shuffle size={14} /> Mezclar
+        </button>
+        <button onClick={() => restart(cards.map((_, i) => i))} className={ACTION_SOFT}>
+          <RotateCcw size={14} /> Reiniciar
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/** Una cara de la tarjeta. La de atrás va girada y oculta hasta que la tarjeta se voltea. */
+function CardFace({ label, text, expanded, back = false }: { label: string; text: string; expanded: boolean; back?: boolean }) {
+  return (
+    <div
+      className="absolute inset-0 flex flex-col items-center justify-center gap-2 rounded-2xl border border-line bg-canvas px-5 py-4 text-center"
+      style={{ backfaceVisibility: 'hidden', transform: back ? 'rotateY(180deg)' : undefined }}
+    >
+      <span className="text-[10px] tracking-[0.1em] uppercase text-ink-subtle">{label}</span>
+      <span className={`text-ink leading-snug ${expanded ? 'text-xl' : 'text-[15px]'}`}>{text}</span>
     </div>
   );
 }

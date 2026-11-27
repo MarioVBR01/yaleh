@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { AppProvider } from '../context/AppContext';
 import { initialState } from '../store/appStore';
 import type { QuizQuestion } from '../ai/study-items';
-import { Quiz } from './StudyPractice';
+import { Flashcards, Quiz } from './StudyPractice';
 
 const QUESTIONS: QuizQuestion[] = [
   {
@@ -110,5 +110,79 @@ describe('cuestionario interactivo', () => {
 
     fireEvent.click(screen.getByText('Volver a empezar'));
     expect(screen.getByText('Pregunta 1 de 2')).toBeTruthy();
+  });
+});
+
+const CARDS = Array.from({ length: 3 }, (_, i) => ({ front: `Pregunta ${i + 1}`, back: `Respuesta ${i + 1}` }));
+
+describe('tarjetas interactivas', () => {
+  it('la tarjeta se voltea con un clic y con Espacio, y muestra las dos caras', () => {
+    inApp(<Flashcards cards={CARDS} />);
+    const card = screen.getByLabelText('Pregunta: clic para ver la respuesta');
+    expect(card.textContent).toContain('Pregunta 1');
+    expect(card.textContent).toContain('Respuesta 1'); // la cara de atrás existe, girada
+    fireEvent.click(card);
+    expect(screen.getByLabelText('Respuesta: clic para ver la pregunta')).toBeTruthy();
+    fireEvent.keyDown(document.body, { key: ' ' });
+    expect(screen.getByLabelText('Pregunta: clic para ver la respuesta')).toBeTruthy();
+  });
+
+  it('"La sé" y "No la sé" cuentan y pasan a la siguiente; las flechas mueven sin contar', () => {
+    inApp(<Flashcards cards={CARDS} />);
+    expect(screen.getByTestId('flashcards-score').textContent).toContain('✗ 0');
+    // Las acciones aparecen recién al voltear.
+    expect(screen.queryByText('La sé')).toBeNull();
+
+    fireEvent.click(screen.getByLabelText('Pregunta: clic para ver la respuesta'));
+    fireEvent.click(screen.getByText('La sé'));
+    expect(screen.getByText('2 / 3')).toBeTruthy();
+    expect(screen.getByTestId('flashcards-score').textContent).toContain('✓ 1');
+
+    fireEvent.click(screen.getByLabelText('Tarjeta siguiente'));
+    expect(screen.getByText('3 / 3')).toBeTruthy();
+    expect(screen.getByTestId('flashcards-score').textContent).toContain('✓ 1'); // moverse no cuenta
+    fireEvent.keyDown(document.body, { key: 'ArrowLeft' });
+    expect(screen.getByText('2 / 3')).toBeTruthy();
+  });
+
+  it('al final: cuántas sabía y el repaso de las que no', () => {
+    inApp(<Flashcards cards={CARDS} />);
+    const answer = (label: string) => {
+      fireEvent.click(screen.getByLabelText('Pregunta: clic para ver la respuesta'));
+      fireEvent.click(screen.getByText(label));
+    };
+    answer('La sé');
+    answer('No la sé');
+    answer('No la sé');
+    expect(screen.getByText('Sabías 1 de 3')).toBeTruthy();
+
+    fireEvent.click(screen.getByText('Repasar las 2 que no sabías'));
+    expect(screen.getByText('1 / 2')).toBeTruthy();
+    answer('La sé');
+    answer('La sé');
+    expect(screen.getByText('Sabías 2 de 2')).toBeTruthy();
+    fireEvent.click(screen.getByText('Volver a empezar'));
+    expect(screen.getByText('1 / 3')).toBeTruthy();
+  });
+
+  it('"Mezclar" y "Reiniciar" vuelven a la primera tarjeta con los contadores en cero', () => {
+    inApp(<Flashcards cards={CARDS} />);
+    fireEvent.click(screen.getByLabelText('Pregunta: clic para ver la respuesta'));
+    fireEvent.click(screen.getByText('No la sé'));
+    expect(screen.getByTestId('flashcards-score').textContent).toContain('✗ 1');
+    fireEvent.click(screen.getByText('Mezclar'));
+    expect(screen.getByText('1 / 3')).toBeTruthy();
+    expect(screen.getByTestId('flashcards-score').textContent).toContain('✗ 0');
+  });
+
+  it('el teclado no actúa con el foco en un campo de texto', () => {
+    inApp(
+      <>
+        <textarea placeholder="nota" />
+        <Flashcards cards={CARDS} />
+      </>
+    );
+    fireEvent.keyDown(screen.getByPlaceholderText('nota'), { key: 'ArrowRight' });
+    expect(screen.getByText('1 / 3')).toBeTruthy();
   });
 });
