@@ -12,7 +12,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { AlertTriangle } from 'lucide-react';
-import { TOOL_LINKS } from '@shared/config';
+import { TOOL_LINKS, WORKSPACE_LINKS } from '@shared/config';
 import SideBar from './SideBar';
 import BottomBar from './BottomBar';
 import WorkspaceView from '../workspace/WorkspaceView';
@@ -25,6 +25,9 @@ import FloatingExtend from './FloatingExtend';
 import { BatteryWarningToast } from './battery';
 import { PomodoroProvider } from '../pomodoro/PomodoroContext';
 import DownloadsPanel from '../panels/DownloadsPanel';
+
+/** Lo que ofrece el diálogo de pestaña nueva: las apps de Workspace y las demás herramientas (hoy ninguna). */
+const AUTHORIZED_TOOLS = [...WORKSPACE_LINKS, ...TOOL_LINKS];
 import StatsPanel from '../panels/StatsPanel';
 import { useApp } from '../context/AppContext';
 import { getElectronAPI } from '../lib/electron';
@@ -227,12 +230,12 @@ export default function KioskLayout() {
                 onClick={e => e.stopPropagation()}
               >
                 <h2 className="text-ink font-bold text-lg mb-1">Nueva Pestaña</h2>
-                {onlineTools && (
+                {onlineTools && AUTHORIZED_TOOLS.length > 0 && (
                   <>
                 <p className="text-slate-400 text-sm mb-5">Herramientas autorizadas</p>
 
                 <div className="grid grid-cols-2 gap-2 max-h-64 overflow-y-auto mb-4">
-                  {TOOL_LINKS.map(site => (
+                  {AUTHORIZED_TOOLS.map(site => (
                     <motion.button
                       key={site.url}
                       onClick={() => {

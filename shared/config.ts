@@ -41,7 +41,6 @@ export const ALLOWED_SITES: readonly AllowedSite[] = [
   { host: 'sheets.google.com', reason: 'Redirige a docs.google.com' },
   { host: 'slides.google.com', reason: 'Redirige a docs.google.com' },
   { host: 'drive.google.com', reason: 'Google Drive' },
-  { host: 'classroom.google.com', reason: 'Google Classroom' },
   { host: 'accounts.google.com', reason: 'Inicio de sesión de Google' },
   { host: 'accounts.youtube.com', reason: 'Paso del inicio de sesión de Google que fija la sesión' },
   { host: 'www.google.com', pathPrefix: '/recaptcha/', reason: 'App Check (Fraud Defense) en la fase 4' },
@@ -67,10 +66,12 @@ export interface ToolLink {
   icon: string;
 }
 
-/** Herramientas autorizadas (brief, secciones 5.3 y 9). Moodle, Canva y Gamma se retiraron (ORION #14 a #16). */
-export const TOOL_LINKS: readonly ToolLink[] = [
-  { id: 'classroom', name: 'Google Classroom', url: 'https://classroom.google.com', icon: '🖥️' },
-];
+/**
+ * Otras herramientas autorizadas (brief, secciones 5.3 y 9), además de las de Workspace.
+ * Hoy no queda ninguna: Moodle, Canva y Gamma se retiraron (ORION #14 a #16) y Classroom también
+ * (ORION #42: no hace falta para estudiar y su inicio de sesión daba vueltas por páginas bloqueadas).
+ */
+export const TOOL_LINKS: readonly ToolLink[] = [];
 
 /** Aplicaciones de Google Workspace del sidebar. */
 export const WORKSPACE_LINKS: readonly ToolLink[] = [

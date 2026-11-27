@@ -34,9 +34,9 @@ describe('extractYouTubeId', () => {
 
 describe('resolveTabUrl', () => {
   it('los sitios permitidos se cargan tal cual', () => {
-    expect(resolveTabUrl('https://classroom.google.com/c/1', PLAYER)).toEqual({
+    expect(resolveTabUrl('https://docs.google.com/spreadsheets/u/0/', PLAYER)).toEqual({
       kind: 'web',
-      url: 'https://classroom.google.com/c/1',
+      url: 'https://docs.google.com/spreadsheets/u/0/',
     });
   });
 
@@ -51,6 +51,6 @@ describe('resolveTabUrl', () => {
   it('youtube.com sin video y los sitios no permitidos se bloquean', () => {
     expect(resolveTabUrl('https://www.youtube.com/feed/trending', PLAYER)).toBeNull();
     expect(resolveTabUrl('https://es.wikipedia.org/', PLAYER)).toBeNull();
-    expect(resolveTabUrl('http://classroom.google.com/', PLAYER)).toBeNull();
+    expect(resolveTabUrl('http://docs.google.com/', PLAYER)).toBeNull();
   });
 });

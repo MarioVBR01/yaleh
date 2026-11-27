@@ -83,7 +83,7 @@ const FEATURES = [
   { icon: ShieldCheck, title: 'Sesión protegida', text: 'Pantalla completa, sin atajos para salir y con registro de cada vez que la ventana pierde el foco.' },
   { icon: Sparkles, title: 'Asistente de IA con tus apuntes', text: 'Chat, resumen, tarjetas, cuestionario, informe, mapa mental, tabla, infografía y presentación.' },
   { icon: WifiOff, title: 'Funciona sin internet', text: 'El kiosko, las notas y el Pomodoro siguen igual, y la IA Local responde en tu equipo.' },
-  { icon: Wrench, title: 'Herramientas de Google', text: 'Docs, Hojas, Presentaciones, Drive y Classroom dentro de la sesión, con tu cuenta.' },
+  { icon: Wrench, title: 'Herramientas de Google', text: 'Docs, Hojas, Presentaciones y Drive dentro de la sesión, con tu cuenta.' },
   { icon: Clock, title: 'Pomodoro y avisos', text: 'Pomodoro configurable, aviso antes de que termine el tiempo y opción de extender la sesión.' },
   { icon: BarChart2, title: 'Historial y estadísticas', text: 'Minutos estudiados por día, sesiones completadas e interrumpidas, y exportación a PDF.' },
   { icon: Type, title: 'Accesible', text: 'Tamaño del texto, alto contraste, tipografía para dislexia, menos animaciones y modo claro u oscuro.' },

@@ -8,7 +8,6 @@ describe('isUrlAllowed', () => {
     'https://yaleh-fbe1c.web.app/',
     'https://yaleh-fbe1c.firebaseapp.com/__/auth/iframe',
     'https://docs.google.com/document/d/abc/edit',
-    'https://classroom.google.com/c/123',
     'https://accounts.google.com/signin',
     'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ',
     'https://www.google.com/recaptcha/enterprise/anchor?k=x',
@@ -21,6 +20,7 @@ describe('isUrlAllowed', () => {
     ['HTTP sin cifrar', 'http://docs.google.com/'],
     ['subdominio no autorizado de Google', 'https://mail.google.com/'],
     ['google.com fuera de reCAPTCHA', 'https://www.google.com/search?q=x'],
+    ['Classroom (ORION #42)', 'https://classroom.google.com/c/123'],
     ['youtube.com', 'https://www.youtube.com/watch?v=dQw4w9WgXcQ'],
     ['Moodle del TECBA (ORION #14)', 'https://moodle-108854-0.cloudclusters.net/login/'],
     ['Canva (ORION #15)', 'https://www.canva.com/design/xyz'],
@@ -54,9 +54,10 @@ describe('displayHost', () => {
   });
 });
 
-describe('herramientas (ORION #14 a #16)', () => {
-  it('quedan Google Docs, Sheets, Slides, Drive (ORION #41) y Classroom', () => {
-    expect([...WORKSPACE_LINKS, ...TOOL_LINKS].map(t => t.name)).toEqual(['Google Docs', 'Google Sheets', 'Google Slides', 'Google Drive', 'Google Classroom']);
+describe('herramientas (ORION #14 a #16 y #42)', () => {
+  it('quedan las cuatro de Google Workspace (Classroom se retiró, ORION #42)', () => {
+    expect([...WORKSPACE_LINKS, ...TOOL_LINKS].map(t => t.name)).toEqual(['Google Docs', 'Google Sheets', 'Google Slides', 'Google Drive']);
+    expect(TOOL_LINKS).toEqual([]);
   });
 
   it('cada app de Workspace abre la página que pide la cuenta, no la raíz (ORION #42)', () => {

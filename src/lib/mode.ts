@@ -13,7 +13,7 @@ import { getElectronAPI, isElectron } from './electron';
 export interface ModeFlags {
   /** true en la app de escritorio. */
   isDesktop: boolean;
-  /** Herramientas online (Google Workspace y Classroom). */
+  /** Herramientas online (Google Workspace). */
   onlineTools: boolean;
   /** Qué asistente de IA responde (revisión 1.8): en línea, IA Local o ninguno. */
   assistant: AssistantChoice;

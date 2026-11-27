@@ -44,7 +44,7 @@ describe('appReducer', () => {
   });
 
   it('ADD_TAB no duplica pestañas con la misma URL', () => {
-    const tab: Tab = { id: 'a', type: 'workspace-url', title: 'Google Classroom', url: 'https://classroom.google.com' };
+    const tab: Tab = { id: 'a', type: 'workspace-url', title: 'Google Sheets', url: 'https://docs.google.com/spreadsheets/u/0/' };
     const once = appReducer(initialState, { type: 'ADD_TAB', payload: tab });
     const twice = appReducer(once, { type: 'ADD_TAB', payload: { ...tab, id: 'b' } });
     expect(twice.tabs.filter(t => t.url === tab.url)).toHaveLength(1);

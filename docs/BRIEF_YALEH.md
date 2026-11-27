@@ -15,7 +15,7 @@ YALEH es un entorno de estudio para estudiantes del TECBA con problemas de conce
 - **Web:** el centro de trabajo con IA. El estudiante inicia sesión, carga sus materiales, trabaja con el asistente y prepara su sesión de concentración.
 - **Escritorio (Electron):** bloquea el sistema operativo durante la sesión, al estilo de Safe Exam Browser. Funciona con o sin internet.
 
-No hay navegación libre por internet. La información la busca el asistente de IA, y el estudiante solo accede a herramientas autorizadas: Google Docs, Hojas y Presentaciones (Workspace) y Classroom (Moodle, Canva y Gamma se retiraron, ORION #14 a #16).
+No hay navegación libre por internet. La información la busca el asistente de IA, y el estudiante solo accede a herramientas autorizadas: Google Docs, Hojas, Presentaciones y Drive (Workspace). Moodle, Canva y Gamma se retiraron (ORION #14 a #16) y Classroom también (ORION #42).
 
 El proyecto parte del MVP existente ("Safe Research Browser"), que se **reorganiza**, no se rehace.
 
@@ -116,7 +116,7 @@ Se descartó el monorepo (`apps/web`, `apps/desktop`, `packages/shared`): con un
 3. Confirma la sesión en la pantalla de confirmación.
 4. Se activa el kiosko. El modo lo decide el proceso principal según la conexión en ese momento.
 
-**Kiosko en modo offline:** solo módulos locales (editores, Pomodoro, archivos, historial y estadísticas). Las herramientas online (Workspace y Classroom) no se muestran. La IA la atiende el asistente sin conexión si está descargado (sección 7.5); si no, muestra "Disponible próximamente" con la indicación para descargarlo.
+**Kiosko en modo offline:** solo módulos locales (editores, Pomodoro, archivos, historial y estadísticas). Las herramientas online (Workspace) no se muestran. La IA la atiende el asistente sin conexión si está descargado (sección 7.5); si no, muestra "Disponible próximamente" con la indicación para descargarlo.
 
 ### 4.3 Durante la sesión (ambos modos)
 
@@ -141,7 +141,7 @@ Se descartó el monorepo (`apps/web`, `apps/desktop`, `packages/shared`): con un
 
 ### 4.5 Inicio de sesión dentro del kiosko
 
-*Eliminado en la revisión 1.5.* El escritorio no inicia sesión con Google: se eliminaron la página `auth-desktop.html`, el `state` y los enlaces `yaleh://auth` y `yaleh://sesion` (el diseño anterior queda en el tag de git `demo-antes-archivo`). Workspace y Classroom siguen pidiendo su propio inicio de sesión dentro del kiosko (riesgo aceptado, sección 13).
+*Eliminado en la revisión 1.5.* El escritorio no inicia sesión con Google: se eliminaron la página `auth-desktop.html`, el `state` y los enlaces `yaleh://auth` y `yaleh://sesion` (el diseño anterior queda en el tag de git `demo-antes-archivo`). Workspace sigue pidiendo su propio inicio de sesión dentro del kiosko (riesgo aceptado, sección 13).
 
 ---
 
@@ -169,7 +169,7 @@ En pantallas angostas, las columnas se convierten en pestañas. El mapa mental q
 
 - **Estadísticas** (dashboard).
 - **Pomodoro.**
-- **Herramientas:** Google Docs, Hojas y Presentaciones, y Classroom. En el navegador se abren en una pestaña nueva del navegador; en el kiosko, en pestañas internas.
+- **Herramientas:** Google Docs, Hojas, Presentaciones y Drive. En el navegador se abren en una pestaña nueva del navegador; en el kiosko, en pestañas internas.
 - **Actividades recientes:** sesiones pasadas.
 - **Configuración:** botón visible; su función se define después.
 
@@ -193,7 +193,7 @@ Barra superior completa (buscador y botón de configuración), Enciclopedia SRB,
 | Inicio | Bienvenida: "Iniciar" (flujo local) o "Abrir archivo de sesión (.yaleh)" | Igual |
 | Vista principal | La interfaz de YALEH (Fuentes · Chat · Estudio) con las fuentes guardadas en SQLite | Misma distribución; el **chat** y las **funciones de IA de la columna de estudio** muestran **"Disponible próximamente"**. Las **notas** funcionan |
 | Asistente de IA | Sí (Gemini, "Asistente en línea") | Sí, si se descargó el modelo ("Asistente sin conexión"): chat, resumen y tarjetas. Cuestionario, informe y Wikipedia, solo con conexión |
-| Workspace (Docs, Hojas, Presentaciones) y Classroom | Pestañas internas | No visibles |
+| Workspace (Docs, Hojas, Presentaciones y Drive) | Pestañas internas | No visibles |
 | Reproductor de YouTube | Sí | No |
 | Editores de ofimática | Eliminados (ORION #12): Google Docs, Hojas y Presentaciones en las pestañas | Eliminados: notas e IA sin conexión |
 | Notas, archivos y Pomodoro | Sí | Sí |
@@ -218,7 +218,7 @@ Se construyen dentro de la aplicación con librerías web. **No se usa FreeOffic
 
 ### 6.2 Reproductor de YouTube (modo online)
 
-1. Si el estudiante hace clic en un enlace de YouTube dentro de Classroom o de un documento de Google, el proceso principal intercepta la navegación.
+1. Si el estudiante hace clic en un enlace de YouTube dentro de un documento de Google, el proceso principal intercepta la navegación.
 2. Extrae el identificador del video (`youtube.com/watch?v=`, `youtu.be/`, `youtube.com/shorts/`).
 3. Lo abre en una pestaña interna con el reproductor oficial embebido (`https://www.youtube-nocookie.com/embed/<id>`), **insertado desde una página propia de YALEH** con `referrerpolicy="strict-origin-when-cross-origin"`. Desde finales de 2025, YouTube muestra el "Error 153" si el reproductor no recibe un `Referer`, así que no se puede cargar la URL de inserción directamente.
 4. Cualquier intento de ir a youtube.com desde el reproductor se bloquea.
@@ -370,7 +370,6 @@ Todo el bloqueo se aplica en el **proceso principal**, nunca en la interfaz. Ver
 | --- | --- |
 | `yaleh-fbe1c.web.app`, `yaleh-fbe1c.firebaseapp.com` | Web de YALEH y marco de Firebase Auth |
 | `workspace.google.com`, `docs.google.com`, `sheets.google.com`, `slides.google.com`, `drive.google.com` | Google Workspace |
-| `classroom.google.com` | Google Classroom |
 | `accounts.google.com` | Inicio de sesión de Google |
 | `accounts.youtube.com` | Paso del inicio de sesión de Google que fija la sesión; sin él el login se interrumpe |
 | `www.google.com`, solo la ruta `/recaptcha/` | App Check (Fraud Defense) carga su marco desde ahí (fase 4) |
@@ -431,7 +430,7 @@ Cada función o página nueva se abre en una pestaña nueva, como en un navegado
 | Riesgo | Plan |
 | --- | --- |
 | Google bloquea su login dentro de Electron | Login en el navegador del sistema + `signInWithCredential` (sección 4.5) |
-| Workspace o Classroom no permiten iniciar sesión dentro de `WebContentsView` | **Riesgo aceptado.** Workspace es complemento. Moodle y Canva se retiraron porque no cargaban tras iniciar sesión (ORION #14 y #15) |
+| Workspace no permite iniciar sesión dentro de `WebContentsView` | **Riesgo aceptado.** Workspace es complemento. Moodle y Canva se retiraron porque no cargaban tras iniciar sesión (ORION #14 y #15) |
 | Retiro de modelos de Gemini (`gemini-2.5-flash` se apaga el 16/10/2026) | Resuelto: v1 usa `gemini-3.8-flash`. El modelo se cambia en `shared/config.ts` |
 | App Check (Fraud Defense) puntúa mal o falla dentro de Electron | Probarlo al inicio de la fase de Firebase, antes de activar el enforcement (obligatorio desde el 2/11/2026) |
 | Se supera el límite gratuito de Gemini, Firestore o Fraud Defense | Mensaje claro al usuario; revisar el uso en la consola de Firebase |
@@ -594,3 +593,11 @@ Cada función o página nueva se abre en una pestaña nueva, como en un navegado
 | 68 | Descargas | El instalador (`YALEH-Setup-<versión>.exe`) se publica en **GitHub Releases** del repositorio público, porque Firebase Hosting gratis no admite archivos ejecutables; el botón de la landing descarga directo desde ahí. El asistente sin conexión se recomienda desde la app; la landing ofrece además la descarga directa con las instrucciones |
 | 69 | Instalador | NSIS por usuario sin administrador, accesos directos, asociación de `.yaleh` (doble clic) y pantalla de bienvenida al abrir la app (fase 11) |
 | 70 | Reproductor de YouTube | Sigue en el hosting de la web; su revisión queda pendiente |
+
+### Revisión 1.11 — 27/11/2026 (herramientas de Google)
+
+| # | Tema | Decisión |
+| --- | --- | --- |
+| 71 | Herramientas | Se retira Google Classroom (ORION #42): no hace falta para estudiar y su inicio de sesión daba vueltas por páginas comerciales bloqueadas. Quedan Google Docs, Hojas, Presentaciones y Drive; `classroom.google.com` sale de la lista de sitios permitidos |
+| 72 | Abrir una herramienta | Cada app abre la página que pide la cuenta (`/document/u/0/`, `/spreadsheets/u/0/`, `/presentation/u/0/`, `/drive/my-drive`), no la raíz, que sin sesión encadena redirecciones y puede caer en una página comercial bloqueada (medido contra Google con Electron). En el inicio de sesión "pasivo" se quita ese parámetro para que Google pida la cuenta |
+| 73 | Página bloqueada en una pestaña | La pestaña dice qué host no se permitió y que Recargar vuelve a la herramienta, en lugar de quedarse en blanco sin aviso |

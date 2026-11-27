@@ -13,7 +13,7 @@ describe('isFrameUrlAllowed', () => {
   it('permite la interfaz propia, about:blank y sitios de la lista', () => {
     expect(isFrameUrlAllowed(APP, packaged)).toBe(true);
     expect(isFrameUrlAllowed('about:blank', packaged)).toBe(true);
-    expect(isFrameUrlAllowed('https://classroom.google.com/', packaged)).toBe(true);
+    expect(isFrameUrlAllowed('https://drive.google.com/drive/my-drive', packaged)).toBe(true);
   });
 
   it('bloquea sitios fuera de la lista, otros archivos y esquemas de datos', () => {
@@ -31,6 +31,6 @@ describe('isFrameUrlAllowed', () => {
 describe('isMainWindowNavigationAllowed', () => {
   it('la ventana principal solo puede mostrar la interfaz de YALEH', () => {
     expect(isMainWindowNavigationAllowed(`${APP}#inicio`, packaged)).toBe(true);
-    expect(isMainWindowNavigationAllowed('https://classroom.google.com/', packaged)).toBe(false);
+    expect(isMainWindowNavigationAllowed('https://drive.google.com/drive/my-drive', packaged)).toBe(false);
   });
 });
