@@ -11,3 +11,5 @@ release/
 .firebase/
 firebase-debug.log
 firestore-debug.log
+# Informes de VS Code Counter (conteo de líneas, no es del proyecto)
+.VSCodeCounter/
