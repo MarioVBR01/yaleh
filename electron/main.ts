@@ -59,7 +59,7 @@ import { findSessionFileInArgv, openSessionFile } from './session-file-service';
 import { runSmokeTest } from './smoke';
 import { createSplash, SPLASH_MIN_MS } from './splash';
 import { TabManager } from './tabs/tab-manager';
-import { googleSignInRedirect, isUsableEmail, TABS_PARTITION } from './tabs/google-account';
+import { googleSignInRedirect, isUsableEmail, tabsPartition, TABS_PARTITION_REMEMBERED } from './tabs/google-account';
 import { rememberBlockedFrame } from './tabs/blocked-frames';
 import { exportOfficeFile } from './office/export';
 import { clearSessionHistory, listSessionHistory } from './db/history';
@@ -132,6 +132,12 @@ let localAi: LocalAiService;
  */
 let googleAccountHint: string | null = null;
 
+/**
+ * Si esta sesión recuerda la cuenta de Google en el equipo (ORION #43). Se fija al empezar la
+ * sesión con lo que diga la configuración y decide la partición de las pestañas y si se borra al terminar.
+ */
+let rememberTabsAccount = false;
+
 /** El equipo está bloqueado (sesión activa). */
 function isLocked(): boolean {
   return controller.isActive();
@@ -158,6 +164,8 @@ function createController(): SessionController {
     minSeconds: LIMITS.minSessionMinutes * 60,
     maxSeconds: LIMITS.maxSessionMinutes * 60,
     lock: () => {
+      // La partición de las pestañas se elige aquí, al empezar (ORION #43).
+      rememberTabsAccount = loadSettings(db).rememberGoogleAccount;
       // Nunca se descarga el asistente durante el kiosko (revisión 1.8).
       localAi.onSessionStarted();
       revealMainWindow(true);
@@ -168,8 +176,9 @@ function createController(): SessionController {
     onEnded: reason => {
       // Al terminar la sesión se cierran las pestañas internas.
       tabs.closeAll();
-      // Y se cierra la cuenta de Google de las herramientas (ORION #26).
-      void clearTabsAccount();
+      // Y se cierra la cuenta de Google de las herramientas (ORION #26), salvo que el estudiante
+      // haya pedido recordarla en este equipo (ORION #43).
+      if (!rememberTabsAccount) void clearTabsAccount();
       // Libera la memoria del modelo local (~4 GB).
       localAi.releaseModel();
       send(IPC_EVENT.sessionEnded, { reason });
@@ -345,6 +354,8 @@ function registerIpcHandlers(): void {
     if (!isKioskSafePatch(parsed)) outsideSession('Esta opción');
     const saved = saveSettings(db, parsed);
     if (parsed.localAiGpu) localAi.setGpu(saved.localAiGpu === 'cpu' ? false : 'auto');
+    // Al apagar la opción se cierra la cuenta guardada (ORION #43).
+    if (parsed.rememberGoogleAccount === false) void forgetRememberedAccount();
     return settingsSnapshot();
   });
   // El nombre del estudiante es inofensivo: se puede cambiar también durante la sesión (ORION #19).
@@ -360,6 +371,10 @@ function registerIpcHandlers(): void {
     }
     saveSettings(db, { exportDir: path.resolve(folder) });
     return settingsSnapshot();
+  });
+  handle(IPC_INVOKE.settingsForgetGoogleAccount, async () => {
+    outsideSession('La cuenta de Google');
+    await forgetRememberedAccount();
   });
   handle(IPC_INVOKE.settingsResetExportDir, () => {
     saveSettings(db, { exportDir: null });
@@ -455,15 +470,19 @@ async function renderHtmlToPdf(html: string): Promise<Buffer> {
 
 // ─── Seguridad de red y navegación ───────────────────────────────────────────
 
-/** Partición en memoria de las pestañas (ORION #26): la cuenta de Google vale solo para la sesión. */
+/**
+ * Partición de las pestañas (ORION #26): en memoria, así la cuenta de Google vale solo para la
+ * sesión. Con "Recordar mi cuenta de Google en este equipo" (ORION #43) se usa la persistente.
+ * La elección se congela al empezar la sesión (`rememberTabsAccount`): cambiar la opción no
+ * mueve la partición de una sesión en curso.
+ */
 function tabsSession(): Electron.Session {
-  return session.fromPartition(TABS_PARTITION);
+  return session.fromPartition(tabsPartition(rememberTabsAccount));
 }
 
-/** Cierra la cuenta de Google de las herramientas: borra cookies, almacenamiento y caché de las pestañas. */
-async function clearTabsAccount(): Promise<void> {
+/** Cierra la cuenta de Google de una partición: borra cookies, almacenamiento y caché. */
+async function clearTabsAccount(ses: Electron.Session = tabsSession()): Promise<void> {
   try {
-    const ses = tabsSession();
     await ses.clearStorageData();
     await ses.clearCache();
     await ses.clearAuthCache();
@@ -472,9 +491,16 @@ async function clearTabsAccount(): Promise<void> {
   }
 }
 
+/** "Cerrar sesión de Google en este equipo": solo la partición guardada en disco (ORION #43). */
+function forgetRememberedAccount(): Promise<void> {
+  return clearTabsAccount(session.fromPartition(TABS_PARTITION_REMEMBERED));
+}
+
 function installSessionGuards(): void {
   guardSession(session.defaultSession, false);
-  guardSession(tabsSession(), true);
+  // Las dos particiones de las pestañas llevan la misma lista de sitios, permisos y correo.
+  guardSession(session.fromPartition(tabsPartition(false)), true);
+  guardSession(session.fromPartition(tabsPartition(true)), true);
 }
 
 /** Lista de sitios y permisos en cada sesión de red; en la de las pestañas, además el correo de la cuenta. */
@@ -673,7 +699,7 @@ function bootstrap(): void {
     window: () => mainWindow,
     send,
     playerPage: YOUTUBE_PLAYER_URL,
-    session: tabsSession(),
+    session: tabsSession,
     devTools: !isPackaged,
     events: { updated: IPC_EVENT.tabsUpdated, openRequest: IPC_EVENT.tabsOpenRequest },
   });

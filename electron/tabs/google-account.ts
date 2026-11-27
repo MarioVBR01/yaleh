@@ -3,7 +3,8 @@
  * @description Cuenta de Google en las herramientas (ORION #26).
  * - El .yaleh solo lleva el correo de la cuenta de la web (nunca contraseñas, cookies ni tokens).
  * - Las pestañas usan una partición propia en memoria (`TABS_PARTITION`): el estudiante inicia
- *   sesión una vez y Docs, Hojas, Presentaciones y Drive la comparten durante la sesión.
+ *   sesión una vez y Docs, Hojas, Presentaciones y Drive la comparten durante la sesión. Con la
+ *   opción "Recordar mi cuenta de Google en este equipo" usan `TABS_PARTITION_REMEMBERED`.
  * - Cuando Google pide la cuenta, se agrega el correo a la página de inicio de sesión
  *   (`login_hint` y `Email`) para que aparezca ya completado. Probado contra Google con Electron
  *   en Docs, Hojas, Presentaciones y Drive (ORION #41 y #42).
@@ -12,6 +13,21 @@
 
 /** Partición de las pestañas: sin "persist:", vive solo en memoria. */
 export const TABS_PARTITION = 'yaleh-tabs';
+
+/**
+ * Partición de las pestañas cuando el estudiante pide recordar su cuenta en este equipo
+ * (ORION #43, opción apagada por defecto): la misma lista de sitios y permisos, pero guardada
+ * en disco, así que Google no vuelve a pedir la cuenta ni la verificación en dos pasos.
+ */
+export const TABS_PARTITION_REMEMBERED = 'persist:yaleh-tabs';
+
+/**
+ * Partición que usan las pestañas según la opción "Recordar mi cuenta de Google en este equipo".
+ * Lo que la hace sobrevivir a la sesión es el prefijo `persist:`.
+ */
+export function tabsPartition(remember: boolean): string {
+  return remember ? TABS_PARTITION_REMEMBERED : TABS_PARTITION;
+}
 
 const SIGN_IN_PATHS = [/^\/ServiceLogin/i, /^\/AccountChooser/i, /^\/InteractiveLogin/i, /^\/(v3\/)?signin\/(v2\/)?identifier/i, /^\/v3\/signin\/accountchooser/i];
 

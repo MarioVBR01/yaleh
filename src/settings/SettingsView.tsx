@@ -1,13 +1,13 @@
 /**
  * @file SettingsView.tsx
  * @description Configuración del escritorio (ORION #7): Sesión, Modo nocturno, IA Local,
- * Datos, Apariencia y accesibilidad, Perfil y Acerca de.
+ * Datos, Cuenta de Google, Apariencia y accesibilidad, Perfil y Acerca de.
  * Regla: nunca afloja el kiosko. Con `inSession`, lo que afecta a la sesión se muestra
  * deshabilitado (se cambia desde la pantalla de inicio); el proceso principal lo vuelve a comprobar.
  */
 
 import { useEffect, useState, type ReactNode } from 'react';
-import { BellRing, Database, Info, Moon, Sparkles, Timer, Type, User } from 'lucide-react';
+import { BellRing, Database, Info, KeyRound, Moon, Sparkles, Timer, Type, User } from 'lucide-react';
 import { LIMITS, LOCAL_AI } from '@shared/config';
 import {
   ALARM_SOUNDS,
@@ -53,7 +53,7 @@ function Row({ label, hint, children }: { label: string; hint?: string; children
 }
 
 interface DataMessageState {
-  kind: 'folder' | 'export' | 'clear';
+  kind: 'folder' | 'export' | 'clear' | 'google';
   ok: boolean;
   text: string;
 }
@@ -328,6 +328,37 @@ export default function SettingsView({ inSession }: { inSession: boolean }) {
             }}
           />
         )}
+
+        <Section icon={<KeyRound size={16} />} title="Cuenta de Google" locked={inSession}>
+          <Row
+            label="Recordar mi cuenta de Google en este equipo"
+            hint="Úsala solo en tu computadora personal. En computadoras compartidas déjala apagada: el siguiente estudiante entraría con tu cuenta."
+          >
+            <Switch
+              label="Recordar mi cuenta de Google en este equipo"
+              checked={settings.rememberGoogleAccount}
+              disabled={inSession}
+              onChange={v => void update({ rememberGoogleAccount: v })}
+            />
+          </Row>
+          {!inSession && (
+            <Row label="Cerrar sesión de Google en este equipo" hint="Borra la cuenta que las herramientas tienen guardada.">
+              <button
+                className={button}
+                disabled={dataBusy}
+                onClick={() =>
+                  void dataAction('google', async () => {
+                    await api.settings.forgetGoogleAccount();
+                    return 'Listo: la próxima vez Google te pedirá la cuenta.';
+                  })
+                }
+              >
+                Cerrar sesión de Google
+              </button>
+            </Row>
+          )}
+          <DataMessage message={dataMessage} kind="google" />
+        </Section>
 
         <Section icon={<Type size={16} />} title="Apariencia y accesibilidad">
           <Row label="Tamaño del texto">

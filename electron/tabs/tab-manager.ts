@@ -21,8 +21,12 @@ export interface TabManagerDeps {
   window: () => BrowserWindow | null;
   send: (channel: string, payload: unknown) => void;
   playerPage: string;
-  /** Sesión de red de las pestañas (partición en memoria, ORION #26). */
-  session: Session;
+  /**
+   * Sesión de red de las pestañas (ORION #26): en memoria, o persistente si el estudiante pidió
+   * recordar su cuenta (ORION #43). Se consulta al crear cada vista, no al construir el gestor,
+   * porque la partición se elige cuando empieza la sesión.
+   */
+  session: () => Session;
   devTools: boolean;
   events: { updated: string; openRequest: string };
 }
@@ -57,7 +61,7 @@ export class TabManager {
         devTools: this.deps.devTools,
         spellcheck: false,
         // Todas comparten la misma cuenta de Google durante la sesión (ORION #26).
-        session: this.deps.session,
+        session: this.deps.session(),
       },
     });
     const wc = view.webContents;

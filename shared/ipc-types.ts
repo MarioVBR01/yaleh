@@ -37,6 +37,7 @@ export const IPC_INVOKE = {
   settingsSetProfileName: 'settings:set-profile-name',
   settingsSetExportDir: 'settings:set-export-dir',
   settingsResetExportDir: 'settings:reset-export-dir',
+  settingsForgetGoogleAccount: 'settings:forget-google-account',
   localAiStatus: 'local-ai:status',
   localAiDownload: 'local-ai:download',
   localAiPause: 'local-ai:pause',
@@ -338,6 +339,8 @@ export interface SettingsAPI {
   /** Carpeta de exportaciones elegida con el selector propio (ORION #25); el proceso principal la valida. */
   setExportDir: (folder: string) => Promise<SettingsSnapshot>;
   resetExportDir: () => Promise<SettingsSnapshot>;
+  /** Cierra la cuenta de Google guardada por las herramientas en este equipo (ORION #43). */
+  forgetGoogleAccount: () => Promise<void>;
 }
 
 /** API expuesta por el preload en `window.electronAPI`. */

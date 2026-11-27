@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { googleSignInRedirect, isUsableEmail } from './google-account';
+import { googleSignInRedirect, isUsableEmail, tabsPartition } from './google-account';
 
 const EMAIL = 'ana@tecba.edu.bo';
 
@@ -42,6 +42,12 @@ describe('Cuenta de Google en las herramientas (ORION #26, #41 y #42)', () => {
     expect(googleSignInRedirect('https://accounts.google.com/ServiceLogin?service=wise', null)).toBeNull();
     expect(googleSignInRedirect('https://accounts.google.com/ServiceLogin', '')).toBeNull();
     expect(googleSignInRedirect('no es una url', EMAIL)).toBeNull();
+  });
+
+  it('la partición solo sobrevive a la sesión si se pide recordar la cuenta (ORION #43)', () => {
+    expect(tabsPartition(false)).toBe('yaleh-tabs');
+    expect(tabsPartition(false).startsWith('persist:')).toBe(false);
+    expect(tabsPartition(true)).toBe('persist:yaleh-tabs');
   });
 
   it('solo acepta correos razonables', () => {

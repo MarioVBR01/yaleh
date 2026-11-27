@@ -45,7 +45,7 @@ const section = (name: string) => screen.getByRole('region', { name });
 describe('SettingsView', () => {
   it('muestra todas las secciones; el modo oscuro se cambia (ORION #29)', async () => {
     renderSettings(false);
-    for (const name of ['Sesión', 'Modo nocturno', 'IA Local', 'Datos', 'Apariencia y accesibilidad', 'Perfil', 'Acerca de']) {
+    for (const name of ['Sesión', 'Modo nocturno', 'IA Local', 'Datos', 'Cuenta de Google', 'Apariencia y accesibilidad', 'Perfil', 'Acerca de']) {
       expect(await screen.findByRole('region', { name })).toBeTruthy();
     }
     const dark = screen.getByRole('switch', { name: 'Modo oscuro' }) as HTMLButtonElement;
@@ -111,6 +111,30 @@ describe('SettingsView', () => {
     fireEvent.click(within(await screen.findByRole('region', { name: 'Datos' })).getByText('Exportar PDF'));
     await waitFor(() => expect(mock.api.exportSessionHistoryPdf).toHaveBeenCalled());
     expect((await within(section('Datos')).findByRole('status')).textContent).toMatch(/^Guardado en .*Historial de sesiones .*\.pdf$/);
+  });
+
+  it('recordar la cuenta de Google viene apagado y se enciende fuera de la sesión (ORION #43)', async () => {
+    const mock = renderSettings(false);
+    const remember = (await screen.findByRole('switch', { name: 'Recordar mi cuenta de Google en este equipo' })) as HTMLButtonElement;
+    expect(remember.getAttribute('aria-checked')).toBe('false');
+    expect(remember.disabled).toBe(false);
+    expect(within(section('Cuenta de Google')).getByText(/computadoras compartidas déjala apagada/)).toBeTruthy();
+    fireEvent.click(remember);
+    expect(mock.api.settings.update).toHaveBeenCalledWith({ rememberGoogleAccount: true });
+  });
+
+  it('"Cerrar sesión de Google" borra la cuenta guardada y lo dice; dentro de la sesión no aparece (ORION #43)', async () => {
+    const mock = renderSettings(false);
+    fireEvent.click(within(await screen.findByRole('region', { name: 'Cuenta de Google' })).getByText('Cerrar sesión de Google'));
+    await waitFor(() => expect(mock.api.settings.forgetGoogleAccount).toHaveBeenCalled());
+    expect((await within(section('Cuenta de Google')).findByRole('status')).textContent).toBe('Listo: la próxima vez Google te pedirá la cuenta.');
+
+    uninstallElectronMock();
+    document.body.innerHTML = '';
+    renderSettings(true);
+    const remember = (await screen.findByRole('switch', { name: 'Recordar mi cuenta de Google en este equipo' })) as HTMLButtonElement;
+    expect(remember.disabled).toBe(true);
+    expect(within(section('Cuenta de Google')).queryByText('Cerrar sesión de Google')).toBeNull();
   });
 
   it('dentro de la sesión, lo que afecta a la sesión está deshabilitado; el tamaño del texto se puede cambiar', async () => {

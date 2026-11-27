@@ -21,6 +21,13 @@ export interface AppSettings {
   localAiGpu: 'auto' | 'cpu';
   /** Carpeta de las exportaciones; null = Documentos\YALEH. */
   exportDir: string | null;
+  /**
+   * Recordar la cuenta de Google de las herramientas en este equipo (ORION #43). Apagada, las
+   * pestañas usan una partición en memoria que se borra al terminar la sesión; encendida, una
+   * partición persistente. Solo para la computadora personal: en una compartida, el siguiente
+   * estudiante entraría con la cuenta anterior.
+   */
+  rememberGoogleAccount: boolean;
   textScale: TextScale;
   reduceMotion: boolean;
   /** Accesibilidad (ORION #19): más contraste y tipografía para dislexia (OpenDyslexic). */
@@ -39,6 +46,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   allowExtend: true,
   localAiGpu: 'auto',
   exportDir: null,
+  rememberGoogleAccount: false,
   textScale: 'normal',
   reduceMotion: false,
   highContrast: false,
@@ -121,6 +129,7 @@ export function validateSettingsPatch(value: unknown): SettingsPatch {
         patch.alarmSound = v as AlarmSound;
         break;
       case 'allowExtend':
+      case 'rememberGoogleAccount':
       case 'reduceMotion':
       case 'highContrast':
       case 'dyslexiaFont':

@@ -166,6 +166,9 @@ export function createElectronMock(options: ElectronMockOptions = {}) {
         settingsSnapshot = { ...settingsSnapshot, settings: { ...settingsSnapshot.settings, exportDir: null }, exportDirResolved: 'C:\\Users\\x\\Documents\\YALEH' };
         return settingsSnapshot;
       }),
+      forgetGoogleAccount: vi.fn(async () => {
+        outside();
+      }),
     },
     exportSessionHistoryPdf: vi.fn(async () => ({ ok: true as const, path: 'C:\\Users\\x\\Documents\\YALEH\\Historial de sesiones 2026-10-13 10-00-00.pdf' })),
     exportOffice: vi.fn(async () => ({ ok: true as const, path: 'C:\\Users\\x\\Documents\\YALEH\\Presentación.pptx' })),

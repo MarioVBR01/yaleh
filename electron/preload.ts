@@ -58,6 +58,7 @@ const api: ElectronAPI = {
     setProfileName: name => ipcRenderer.invoke(IPC_INVOKE.settingsSetProfileName, name),
     setExportDir: folder => ipcRenderer.invoke(IPC_INVOKE.settingsSetExportDir, folder),
     resetExportDir: () => ipcRenderer.invoke(IPC_INVOKE.settingsResetExportDir),
+    forgetGoogleAccount: () => ipcRenderer.invoke(IPC_INVOKE.settingsForgetGoogleAccount),
   },
   localAi: {
     getStatus: () => ipcRenderer.invoke(IPC_INVOKE.localAiStatus),

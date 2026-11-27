@@ -27,6 +27,8 @@ describe('validateSettingsPatch', () => {
     expect(validateSettingsPatch({ endWarningMinutes: 3, alarmVolume: 0, alarmSound: 'digital', highContrast: true, dyslexiaFont: true })).toEqual({
       endWarningMinutes: 3, alarmVolume: 0, alarmSound: 'digital', highContrast: true, dyslexiaFont: true,
     });
+    expect(validateSettingsPatch({ rememberGoogleAccount: true })).toEqual({ rememberGoogleAccount: true });
+    expect(() => validateSettingsPatch({ rememberGoogleAccount: 'si' })).toThrow();
   });
 
   it('rechaza valores fuera de rango, opciones desconocidas y la carpeta (solo la elige el proceso principal)', () => {
@@ -45,6 +47,8 @@ describe('validateSettingsPatch', () => {
     expect(isKioskSafePatch({ defaultSessionMinutes: 30 })).toBe(false);
     expect(isKioskSafePatch({ localAiGpu: 'cpu' })).toBe(false);
     expect(isKioskSafePatch({ allowExtend: true })).toBe(false);
+    // Recordar la cuenta de Google mueve la partición de las pestañas (ORION #43): solo fuera de la sesión.
+    expect(isKioskSafePatch({ rememberGoogleAccount: true })).toBe(false);
     expect(isKioskSafePatch({ textScale: 'large', defaultSessionMinutes: 10 })).toBe(false);
   });
 
