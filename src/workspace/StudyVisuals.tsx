@@ -1,7 +1,9 @@
 /**
  * @file StudyVisuals.tsx
- * @description Cómo se ven los resultados nuevos de Estudio (ORION #18): mapa mental, tabla de datos
- * (se puede copiar), infografía armada por la app con íconos y presentación (se descarga como .pptx).
+ * @description Cómo se ven los resultados nuevos de Estudio (ORION #18): mapa mental, tabla de datos,
+ * infografía armada por la app con íconos y presentación (se descarga como .pptx).
+ * Se dibujan dentro del visor de Estudio: el título y las acciones ("Copiar", "Descargar .pptx")
+ * van en el encabezado del visor, no aquí. `expanded` = el visor ocupa todo el ancho.
  */
 
 import { useState } from 'react';
@@ -12,7 +14,6 @@ import {
   Calendar,
   CheckCircle2,
   Clock,
-  Copy,
   Download,
   FlaskConical,
   Globe,
@@ -25,13 +26,13 @@ import {
 import type { InfographicContent, InfographicIcon, MindMapContent, PresentationContent, TableContent } from '../ai/study-items';
 import { getElectronAPI } from '../lib/electron';
 
-export function MindMap({ data }: { data: MindMapContent }) {
+export function MindMap({ data, expanded = false }: { data: MindMapContent; expanded?: boolean }) {
   return (
     <div className="space-y-3" data-testid="mindmap">
       <div className="mx-auto w-fit max-w-full px-4 py-2 rounded-xl bg-accent text-on-accent text-sm font-semibold text-center">
         {data.central}
       </div>
-      <div className="grid gap-2 sm:grid-cols-2">
+      <div className={`grid gap-2 sm:grid-cols-2 ${expanded ? 'lg:grid-cols-3' : ''}`}>
         {data.branches.map(branch => (
           <div key={branch.label} className="rounded-xl border border-accent/40 bg-canvas p-2">
             <p className="text-ink text-xs font-semibold mb-1">{branch.label}</p>
@@ -54,49 +55,31 @@ export function tableToTsv(data: TableContent): string {
   return [data.columns, ...data.rows].map(row => row.map(cell => cell.replace(/[\t\n]+/g, ' ')).join('\t')).join('\n');
 }
 
-export function DataTable({ data }: { data: TableContent }) {
-  const [copied, setCopied] = useState(false);
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(tableToTsv(data));
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    } catch (err) {
-      console.error('No se pudo copiar la tabla:', err);
-    }
-  };
+export function DataTable({ data, expanded = false }: { data: TableContent; expanded?: boolean }) {
   return (
-    <div className="space-y-2">
-      <div className="flex items-center justify-between gap-2">
-        <p className="text-ink text-sm font-semibold">{data.title}</p>
-        <button onClick={() => void copy()} className="flex items-center gap-1 px-2 py-1 rounded-lg border border-line text-[11px] text-ink-soft hover:text-ink">
-          <Copy size={11} /> {copied ? 'Copiada' : 'Copiar'}
-        </button>
-      </div>
-      <div className="overflow-x-auto">
-        <table className="w-full text-xs select-text">
-          <thead>
-            <tr className="text-left text-ink-subtle border-b border-line">
-              {data.columns.map(c => (
-                <th key={c} className="py-1 pr-2 font-medium">
-                  {c}
-                </th>
+    <div className="max-h-[70vh] overflow-auto rounded-xl border border-line" data-testid="data-table">
+      <table className="w-full text-[13px] select-text">
+        <thead className="sticky top-0 z-10 bg-surface-raised">
+          <tr className="text-left text-ink-subtle">
+            {data.columns.map(c => (
+              <th key={c} className="px-3 py-2 font-medium border-b border-line whitespace-nowrap">
+                {c}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {data.rows.map((row, i) => (
+            <tr key={i} className={i % 2 === 1 ? 'bg-surface-raised/50' : ''}>
+              {row.map((cell, j) => (
+                <td key={j} className={`px-3 py-2 align-top text-ink-soft ${expanded ? 'whitespace-normal' : 'break-words'}`}>
+                  {cell}
+                </td>
               ))}
             </tr>
-          </thead>
-          <tbody>
-            {data.rows.map((row, i) => (
-              <tr key={i} className="border-b border-line/50 text-ink-soft">
-                {row.map((cell, j) => (
-                  <td key={j} className="py-1 pr-2 align-top">
-                    {cell}
-                  </td>
-                ))}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+          ))}
+        </tbody>
+      </table>
     </div>
   );
 }
@@ -116,7 +99,7 @@ const ICONS: Record<InfographicIcon, LucideIcon> = {
   science: FlaskConical,
 };
 
-export function Infographic({ data }: { data: InfographicContent }) {
+export function Infographic({ data, expanded = false }: { data: InfographicContent; expanded?: boolean }) {
   return (
     <div className="rounded-xl bg-canvas border border-line p-3 space-y-3" data-testid="infographic">
       <div className="text-center">
@@ -124,7 +107,7 @@ export function Infographic({ data }: { data: InfographicContent }) {
         {data.subtitle && <p className="text-ink-muted text-[11px]">{data.subtitle}</p>}
       </div>
       {data.stats.length > 0 && (
-        <div className="grid grid-cols-2 gap-2">
+        <div className={`grid gap-2 ${expanded ? 'grid-cols-4' : 'grid-cols-2'}`}>
           {data.stats.map(stat => {
             const Icon = ICONS[stat.icon];
             return (
@@ -154,9 +137,20 @@ export function Infographic({ data }: { data: InfographicContent }) {
 /** Colores de fondo de las diapositivas (los mismos tonos oscuros de la app). */
 const SLIDE_BACKGROUNDS = ['#1e293b', '#1e3a8a', '#0f172a'];
 
-export function Presentation({ data }: { data: PresentationContent }) {
+/** Las dos últimas carpetas de la ruta ("Documentos\YALEH"), para no mostrar la ruta larga. */
+export function savedFolderLabel(filePath: string): string {
+  const parts = filePath.split(/[\\/]/).slice(0, -1);
+  return parts.slice(-2).join('\\') || filePath;
+}
+
+/**
+ * Descarga la presentación como .pptx (lo guarda el proceso principal en la carpeta de
+ * exportaciones). Vive en el encabezado del visor: el texto va en una sola línea y la ruta
+ * completa queda en la ayuda emergente.
+ */
+export function PptxDownloadButton({ data, className }: { data: PresentationContent; className?: string }) {
   const api = getElectronAPI();
-  const [status, setStatus] = useState<{ ok: boolean; text: string } | null>(null);
+  const [status, setStatus] = useState<{ ok: boolean; text: string; title: string } | null>(null);
   const [busy, setBusy] = useState(false);
 
   const download = async () => {
@@ -176,47 +170,52 @@ export function Presentation({ data }: { data: PresentationContent }) {
           })),
         ],
       });
-      setStatus(result.ok ? { ok: true, text: `Guardado en ${result.path}` } : { ok: false, text: result.message });
+      setStatus(
+        result.ok
+          ? { ok: true, text: `Guardada en ${savedFolderLabel(result.path)}`, title: result.path }
+          : { ok: false, text: result.message, title: result.message }
+      );
     } catch {
-      setStatus({ ok: false, text: 'No se pudo guardar la presentación.' });
+      setStatus({ ok: false, text: 'No se pudo guardar la presentación.', title: '' });
     } finally {
       setBusy(false);
     }
   };
 
+  if (!api) return null;
   return (
-    <div className="space-y-2" data-testid="presentation">
-      <div className="flex items-center justify-between gap-2">
-        <p className="text-ink text-sm font-semibold">{data.title}</p>
-        {api && (
-          <button
-            onClick={() => void download()}
-            disabled={busy}
-            className="flex items-center gap-1 px-2 py-1 rounded-lg border border-line text-[11px] text-ink-soft hover:text-ink disabled:opacity-50"
-          >
-            <Download size={11} /> {busy ? 'Guardando…' : 'Descargar .pptx'}
-          </button>
-        )}
-      </div>
+    <>
+      <button onClick={() => void download()} disabled={busy} className={className} title="Guardar la presentación como .pptx">
+        <Download size={12} /> <span className="whitespace-nowrap">{busy ? 'Guardando…' : 'Descargar .pptx'}</span>
+      </button>
       {status && (
-        <p role={status.ok ? 'status' : 'alert'} className={`text-[11px] break-all ${status.ok ? 'text-success' : 'text-danger'}`}>
+        <span
+          role={status.ok ? 'status' : 'alert'}
+          title={status.title}
+          className={`text-[11px] truncate max-w-[18ch] flex-shrink-0 ${status.ok ? 'text-success' : 'text-danger'}`}
+        >
           {status.text}
-        </p>
+        </span>
       )}
-      <ol className="space-y-2">
-        {data.slides.map((slide, i) => (
-          <li key={i} className="rounded-lg border border-line bg-canvas p-2">
-            <p className="text-ink text-xs font-semibold">
-              {i + 1}. {slide.title}
-            </p>
-            <ul className="list-disc pl-5 text-[11px] text-ink-soft">
-              {slide.bullets.map(b => (
-                <li key={b}>{b}</li>
-              ))}
-            </ul>
-          </li>
-        ))}
-      </ol>
-    </div>
+    </>
+  );
+}
+
+export function Presentation({ data, expanded = false }: { data: PresentationContent; expanded?: boolean }) {
+  return (
+    <ol className={`grid gap-2 ${expanded ? 'md:grid-cols-2' : ''}`} data-testid="presentation">
+      {data.slides.map((slide, i) => (
+        <li key={i} className="rounded-lg border border-line bg-canvas p-2.5">
+          <p className="text-ink text-[13px] font-semibold">
+            {i + 1}. {slide.title}
+          </p>
+          <ul className="list-disc pl-5 text-[12px] text-ink-soft">
+            {slide.bullets.map(b => (
+              <li key={b}>{b}</li>
+            ))}
+          </ul>
+        </li>
+      ))}
+    </ol>
   );
 }

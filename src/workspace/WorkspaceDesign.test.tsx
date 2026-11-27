@@ -112,14 +112,17 @@ describe('Estudio (ORION #35)', () => {
     expect(grid.querySelector('svg')!.getAttribute('class')).toContain('text-accent-soft');
   });
 
-  it('lo generado aparece en "Generado en esta sesión" y las notas quedan abajo de todo', async () => {
+  it('lo generado se abre en el visor y queda en "Generado en esta sesión"; las notas, abajo de todo', async () => {
     generateStudyItem.mockResolvedValue({ kind: 'flashcards', data: { cards: Array.from({ length: 12 }, (_, i) => ({ front: `P${i}`, back: `R${i}` })) } });
     renderIn(online, <StudioColumn />);
     expect(screen.queryByText('Generado en esta sesión')).toBeNull();
-    fireEvent.click(screen.getByText('Tarjetas'));
-    expect(await screen.findByText('Generado en esta sesión')).toBeTruthy();
-    expect(screen.getByTestId('study-item').textContent).toContain('12 tarjetas · recién');
     const column = screen.getByTestId('notes-box').parentElement!;
     expect(column.lastElementChild).toBe(screen.getByTestId('notes-box'));
+    fireEvent.click(screen.getByText('Tarjetas'));
+    // Al terminar de generarse se abre solo en el visor.
+    expect(await screen.findByTestId('study-viewer')).toBeTruthy();
+    fireEvent.click(screen.getByLabelText('Volver a Estudio'));
+    expect(screen.getByText('Generado en esta sesión')).toBeTruthy();
+    expect(screen.getByTestId('study-item').textContent).toContain('12 tarjetas · recién');
   });
 });

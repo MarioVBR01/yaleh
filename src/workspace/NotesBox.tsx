@@ -2,15 +2,18 @@
  * @file NotesBox.tsx
  * @description Recuadro de notas de la columna Estudio (brief, sección 5.2).
  * Se guardan en Firestore (online) o SQLite (offline). Funciona sin conexión.
+ * Con el visor abierto se pliega en una barra "Notas" al pie (`collapsible`), para dejarle
+ * el alto al resultado y poder escribir mientras se lee.
  */
 
 import { useEffect, useState } from 'react';
-import { Loader2, StickyNote, Trash2 } from 'lucide-react';
+import { ChevronDown, ChevronUp, Loader2, StickyNote, Trash2 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { getWorkspaceStore, newId, type Note } from '../data/workspace';
 
-export default function NotesBox() {
+export default function NotesBox({ collapsible = false }: { collapsible?: boolean }) {
   const { state } = useApp();
+  const [open, setOpen] = useState(!collapsible);
   const [notes, setNotes] = useState<Note[]>([]);
   const [draft, setDraft] = useState('');
   const [saving, setSaving] = useState(false);
@@ -59,10 +62,23 @@ export default function NotesBox() {
   };
 
   return (
-    <div className="border-t border-line p-3.5 flex flex-col gap-2.5" data-testid="notes-box">
-      <h3 className="flex items-center gap-2 text-ink text-sm font-medium font-sans">
-        <StickyNote size={16} className="text-accent-soft" /> Notas
-      </h3>
+    <div className={collapsible ? 'border-t border-line' : 'border-t border-line p-3.5 flex flex-col gap-2.5'} data-testid="notes-box">
+      {collapsible ? (
+        <button
+          onClick={() => setOpen(o => !o)}
+          aria-expanded={open}
+          className="w-full flex items-center gap-2 px-3.5 py-2.5 text-[13px] text-ink hover:bg-surface-raised"
+        >
+          <StickyNote size={15} className="text-accent-soft" />
+          <span className="flex-1 text-left font-medium">Notas{notes.length > 0 && ` · ${notes.length}`}</span>
+          {open ? <ChevronDown size={14} className="text-ink-subtle" /> : <ChevronUp size={14} className="text-ink-subtle" />}
+        </button>
+      ) : (
+        <h3 className="flex items-center gap-2 text-ink text-sm font-medium font-sans">
+          <StickyNote size={16} className="text-accent-soft" /> Notas
+        </h3>
+      )}
+      <div className={`flex-col gap-2.5 ${open ? 'flex' : 'hidden'} ${collapsible ? 'px-3.5 pb-3.5' : ''}`}>
       <textarea
         value={draft}
         onChange={e => setDraft(e.target.value)}
@@ -96,6 +112,7 @@ export default function NotesBox() {
           ))}
         </ul>
       )}
+      </div>
     </div>
   );
 }

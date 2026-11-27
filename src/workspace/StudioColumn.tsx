@@ -8,69 +8,41 @@
  * (revisión 1.8 y ORION #17). Sin asistente: "Disponible próximamente"; las notas funcionan.
  * Diseño (ORION #35): las 8 herramientas en dos columnas con ícono naranja (sin conexión, solo las del
  * asistente sin conexión), debajo "Generado en esta sesión" y las notas abajo de todo.
+ * Cada resultado se abre en el visor (StudioViewer), que reemplaza a las herramientas y a la lista
+ * mientras está abierto y puede expandirse a todo el ancho del espacio de trabajo.
  */
 
 import { useState } from 'react';
-import { ChevronDown, ChevronUp, Copy, FileBarChart, HelpCircle, Image, List, Loader2, Network, Presentation as PresentationIcon, Table } from 'lucide-react';
+import { ChevronRight, Loader2 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { describeAIError } from '../ai/errors';
 import type { AssistantProvider } from '../ai/provider';
-import { STUDY_LABELS, type QuizQuestion, type StudyContent, type StudyKind } from '../ai/study-items';
+import { STUDY_LABELS, type StudyKind } from '../ai/study-items';
 import { useSourceTexts } from '../ai/useSourceTexts';
 import { getWorkspaceStore, newId } from '../data/workspace';
 import { useAssistant, useModeFlags } from '../lib/mode';
 import AIUnavailable, { AssistantBadge, LocalSlowNotice } from './AIUnavailable';
-import Markdown from './Markdown';
 import NotesBox from './NotesBox';
-import { DataTable, Infographic, MindMap, Presentation } from './StudyVisuals';
-
-/** Herramientas en el orden y con los nombres cortos del diseño (íconos de docs/diseno/README.md). */
-const ACTIONS: { kind: StudyKind; label: string; icon: typeof List }[] = [
-  { kind: 'summary', label: 'Resumen', icon: List },
-  { kind: 'flashcards', label: 'Tarjetas', icon: Copy },
-  { kind: 'quiz', label: 'Cuestionario', icon: HelpCircle },
-  { kind: 'report', label: 'Informe', icon: FileBarChart },
-  { kind: 'mindmap', label: 'Mapa mental', icon: Network },
-  { kind: 'table', label: 'Tabla', icon: Table },
-  { kind: 'presentation', label: 'Presentación', icon: PresentationIcon },
-  { kind: 'infographic', label: 'Infografía', icon: Image },
-];
-const ICONS = Object.fromEntries(ACTIONS.map(a => [a.kind, a.icon])) as Record<StudyKind, typeof List>;
-
-/** Detalle de un resultado: cuántos elementos tiene. */
-function itemDetail(content: StudyContent): string | null {
-  switch (content.kind) {
-    case 'summary':
-      return `${content.data.keyPoints.length} ideas clave`;
-    case 'flashcards':
-      return `${content.data.cards.length} tarjetas`;
-    case 'quiz':
-      return `${content.data.questions.length} preguntas`;
-    case 'mindmap':
-      return `${content.data.branches.length} ramas`;
-    case 'table':
-      return `${content.data.rows.length} filas`;
-    case 'presentation':
-      return `${content.data.slides.length} diapositivas`;
-    default:
-      return null;
-  }
-}
-
-function timeAgo(createdAt: number, now = Date.now()): string {
-  const minutes = Math.floor((now - createdAt) / 60_000);
-  return minutes < 1 ? 'recién' : `hace ${minutes} min`;
-}
-
-interface Item {
-  id: string;
-  content: StudyContent;
-  createdAt: number;
-}
+import StudioViewer from './StudioViewer';
+import { useStudioViewer } from './studio-viewer';
+import { ACTIONS, itemDetail, STUDY_ICONS, timeAgo, type StudyItem } from './study-meta';
 
 export default function StudioColumn() {
   const { assistant } = useModeFlags();
   const provider = useAssistant();
+  const { setExpanded } = useStudioViewer();
+  const [items, setItems] = useState<StudyItem[]>([]);
+  const [openId, setOpenId] = useState<string | null>(null);
+  const open = items.find(item => item.id === openId) ?? null;
+
+  /** Al volver a Estudio el visor también se contrae: las tres columnas vuelven. */
+  const back = () => {
+    setOpenId(null);
+    setExpanded(false);
+  };
+
+  if (open) return <StudioViewer item={open} onBack={back} />;
+
   return (
     <div className="h-full flex flex-col min-h-0">
       <div className="flex items-center gap-2.5 px-[18px] pt-4 pb-3">
@@ -80,7 +52,7 @@ export default function StudioColumn() {
       </div>
       <div className="flex-1 min-h-0 overflow-y-auto px-3.5 pb-3.5">
         {provider ? (
-          <StudyTools provider={provider} />
+          <StudyTools provider={provider} items={items} setItems={setItems} onOpen={setOpenId} />
         ) : (
           <AIUnavailable compact reason={assistant.kind === 'none' ? assistant.reason : undefined} />
         )}
@@ -90,10 +62,16 @@ export default function StudioColumn() {
   );
 }
 
-function StudyTools({ provider }: { provider: AssistantProvider }) {
+interface StudyToolsProps {
+  provider: AssistantProvider;
+  items: StudyItem[];
+  setItems: React.Dispatch<React.SetStateAction<StudyItem[]>>;
+  onOpen: (id: string) => void;
+}
+
+function StudyTools({ provider, items, setItems, onOpen }: StudyToolsProps) {
   const { state, logActivity } = useApp();
   const { load, count } = useSourceTexts();
-  const [items, setItems] = useState<Item[]>([]);
   const [busy, setBusy] = useState<StudyKind | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [tokens, setTokens] = useState(0);
@@ -106,6 +84,8 @@ function StudyTools({ provider }: { provider: AssistantProvider }) {
       const content = await provider.study(kind, { loadSources: load, workspaceId: state.workspaceId }, setTokens);
       const item = { id: newId(), content, createdAt: Date.now() };
       setItems(prev => [item, ...prev]);
+      // Recién generado: se abre solo en el visor, como en NotebookLM.
+      onOpen(item.id);
       logActivity({ type: 'tool', label: `${STUDY_LABELS[kind]} generado`, icon: '✨' });
       getWorkspaceStore(state)
         ?.saveStudyItem({ id: item.id, kind, content: content.data })
@@ -153,143 +133,40 @@ function StudyTools({ provider }: { provider: AssistantProvider }) {
         </p>
       )}
       {items.length > 0 && (
-        <p className="text-[11px] tracking-[0.08em] uppercase text-ink-muted mx-1 mt-1.5">Generado en esta sesión</p>
-      )}
-      {items.map(item => (
-        <StudyCard key={item.id} content={item.content} createdAt={item.createdAt} />
-      ))}
-    </div>
-  );
-}
-
-function StudyCard({ content, createdAt }: { content: StudyContent; createdAt: number }) {
-  const [open, setOpen] = useState(true);
-  const Icon = ICONS[content.kind];
-  const detail = itemDetail(content);
-  return (
-    <article className="rounded-xl bg-surface-raised" data-testid="study-item">
-      <button onClick={() => setOpen(o => !o)} className="w-full flex items-center gap-2.5 px-3 py-2.5 text-left">
-        <Icon size={17} className="text-accent-soft flex-shrink-0" />
-        <span className="flex-1 min-w-0">
-          <span className="block text-[13px] text-ink">{STUDY_LABELS[content.kind]}</span>
-          <small className="block text-[11.5px] text-ink-muted font-mono">
-            {detail ? `${detail} · ` : ''}
-            {timeAgo(createdAt)}
-          </small>
-        </span>
-        {open ? <ChevronUp size={14} className="text-ink-subtle" /> : <ChevronDown size={14} className="text-ink-subtle" />}
-      </button>
-      {open && <div className="px-3 pb-3">{renderContent(content)}</div>}
-    </article>
-  );
-}
-
-function renderContent(content: StudyContent) {
-  switch (content.kind) {
-    case 'summary':
-      return (
-        <div className="text-sm text-ink-soft space-y-2">
-          <h3 className="text-ink font-semibold">{content.data.title}</h3>
-          <p>{content.data.overview}</p>
-          <ul className="list-disc pl-5 space-y-0.5">
-            {content.data.keyPoints.map(p => (
-              <li key={p}>{p}</li>
+        <>
+          <p className="text-[11px] tracking-[0.08em] uppercase text-ink-muted mx-1 mt-1.5">Generado en esta sesión</p>
+          <ul className="space-y-1">
+            {items.map(item => (
+              <StudyRow key={item.id} item={item} onOpen={() => onOpen(item.id)} />
             ))}
           </ul>
-        </div>
-      );
-    case 'quiz':
-      return <Quiz questions={content.data.questions} />;
-    case 'flashcards':
-      return <Flashcards cards={content.data.cards} />;
-    case 'report':
-      return <Markdown text={content.data} />;
-    case 'mindmap':
-      return <MindMap data={content.data} />;
-    case 'table':
-      return <DataTable data={content.data} />;
-    case 'infographic':
-      return <Infographic data={content.data} />;
-    case 'presentation':
-      return <Presentation data={content.data} />;
-  }
-}
-
-function Quiz({ questions }: { questions: QuizQuestion[] }) {
-  const [answers, setAnswers] = useState<Record<number, number>>({});
-  const answered = Object.keys(answers).length;
-  const correct = questions.filter((q, i) => answers[i] === q.correctIndex).length;
-  return (
-    <div className="space-y-3">
-      {questions.map((q, i) => (
-        <div key={i} className="text-sm">
-          <p className="text-ink font-medium mb-1.5">
-            {i + 1}. {q.question}
-          </p>
-          <div className="space-y-1">
-            {q.options.map((option, j) => {
-              const chosen = answers[i] === j;
-              const reveal = answers[i] !== undefined;
-              const style = !reveal
-                ? 'border-line hover:border-line-strong'
-                : j === q.correctIndex
-                  ? 'border-success bg-success/10'
-                  : chosen
-                    ? 'border-danger bg-danger/10'
-                    : 'border-line opacity-60';
-              return (
-                <button
-                  key={j}
-                  disabled={reveal}
-                  onClick={() => setAnswers(prev => ({ ...prev, [i]: j }))}
-                  className={`w-full text-left px-2 py-1.5 rounded-lg border text-xs text-ink-soft ${style}`}
-                >
-                  {option}
-                </button>
-              );
-            })}
-          </div>
-          {answers[i] !== undefined && q.explanation && <p className="mt-1 text-[11px] text-ink-muted">{q.explanation}</p>}
-        </div>
-      ))}
-      {answered > 0 && (
-        <p className="text-xs text-ink-muted">
-          Puntaje: {correct} de {answered} respondidas ({questions.length} preguntas)
-        </p>
+        </>
       )}
     </div>
   );
 }
 
-function Flashcards({ cards }: { cards: { front: string; back: string }[] }) {
-  const [index, setIndex] = useState(0);
-  const [flipped, setFlipped] = useState(false);
-  const card = cards[index];
-  const go = (delta: number) => {
-    setFlipped(false);
-    setIndex(i => (i + delta + cards.length) % cards.length);
-  };
+/** Fila compacta de la lista: un clic abre el resultado en el visor. */
+function StudyRow({ item, onOpen }: { item: StudyItem; onOpen: () => void }) {
+  const Icon = STUDY_ICONS[item.content.kind];
+  const detail = itemDetail(item.content);
   return (
-    <div>
+    <li>
       <button
-        onClick={() => setFlipped(f => !f)}
-        className="w-full min-h-28 p-4 rounded-xl bg-canvas border border-line text-sm text-ink text-center"
-        title="Voltear tarjeta"
+        onClick={onOpen}
+        className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl bg-surface-raised text-left hover:ring-1 hover:ring-accent/50"
+        data-testid="study-item"
       >
-        <span className="block text-[10px] text-ink-subtle mb-1">{flipped ? 'Respuesta' : 'Pregunta'} · clic para voltear</span>
-        {flipped ? card.back : card.front}
-      </button>
-      <div className="flex items-center justify-between mt-2 text-xs text-ink-muted">
-        <button onClick={() => go(-1)} className="px-2 py-1 hover:text-ink">
-          ← Anterior
-        </button>
-        <span>
-          {index + 1} / {cards.length}
+        <Icon size={17} className="text-accent-soft flex-shrink-0" />
+        <span className="flex-1 min-w-0">
+          <span className="block text-[13px] text-ink truncate">{STUDY_LABELS[item.content.kind]}</span>
+          <small className="block text-[11.5px] text-ink-muted font-mono">
+            {detail ? `${detail} · ` : ''}
+            {timeAgo(item.createdAt)}
+          </small>
         </span>
-        <button onClick={() => go(1)} className="px-2 py-1 hover:text-ink">
-          Siguiente →
-        </button>
-      </div>
-    </div>
+        <ChevronRight size={14} className="text-ink-subtle flex-shrink-0" />
+      </button>
+    </li>
   );
 }

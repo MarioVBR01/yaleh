@@ -8,7 +8,7 @@ import { initialState } from '../store/appStore';
 import { AppProvider } from '../context/AppContext';
 import { parseStudyOutput } from '../ai/study-items';
 import { createElectronMock, uninstallElectronMock } from '../test/electron-mock';
-import { DataTable, Infographic, MindMap, Presentation, tableToTsv } from './StudyVisuals';
+import { DataTable, Infographic, MindMap, PptxDownloadButton, Presentation, savedFolderLabel, tableToTsv } from './StudyVisuals';
 
 const generateStudyItem = vi.fn();
 vi.mock('../ai/gemini', async importOriginal => ({
@@ -48,13 +48,15 @@ describe('visualizaciones', () => {
     expect(screen.getByText('Iguanas')).toBeTruthy();
   });
 
-  it('tabla: se puede copiar (texto con tabulaciones)', async () => {
-    const writeText = vi.fn(async () => {});
-    Object.assign(navigator, { clipboard: { writeText } });
+  it('tabla: encabezado fijo, filas alternadas y texto con tabulaciones para copiar', () => {
     render(<DataTable data={TABLE} />);
-    fireEvent.click(screen.getByText('Copiar'));
-    await waitFor(() => expect(writeText).toHaveBeenCalledWith('Especie\tVida\nTortuga\t80 años\nIguana\t15 años'));
-    expect(tableToTsv(TABLE).split('\n')).toHaveLength(3);
+    expect(screen.getByText('Especie').closest('thead')!.className).toContain('sticky');
+    const rows = screen.getByTestId('data-table').querySelectorAll('tbody tr');
+    expect(rows[0].className).not.toContain('bg-surface-raised');
+    expect(rows[1].className).toContain('bg-surface-raised');
+    // El botón "Copiar" vive en el encabezado del visor, no en la tabla.
+    expect(screen.queryByText('Copiar')).toBeNull();
+    expect(tableToTsv(TABLE)).toBe('Especie\tVida\nTortuga\t80 años\nIguana\t15 años');
   });
 
   it('infografía: datos con íconos', () => {
@@ -63,17 +65,26 @@ describe('visualizaciones', () => {
     expect(screen.getByText('Viven en todo el mundo')).toBeTruthy();
   });
 
-  it('presentación: descarga .pptx por el proceso principal', async () => {
+  it('presentación: descarga .pptx por el proceso principal y avisa la carpeta, no la ruta larga', async () => {
     const mock = createElectronMock();
     mock.install();
-    render(<Presentation data={{ title: 'Reptiles', slides: [{ title: 'Tipos', bullets: ['Tortugas', 'Iguanas'] }] }} />);
+    render(<PptxDownloadButton data={{ title: 'Reptiles', slides: [{ title: 'Tipos', bullets: ['Tortugas', 'Iguanas'] }] }} />);
     fireEvent.click(screen.getByText('Descargar .pptx'));
     await waitFor(() => expect(mock.api.exportOffice).toHaveBeenCalled());
     const request = (mock.api.exportOffice as ReturnType<typeof vi.fn>).mock.calls[0][0];
     expect(request.kind).toBe('pptx');
     expect(request.slides).toHaveLength(2); // portada + 1
     expect(request.slides[1].content).toBe('• Tortugas\n• Iguanas');
-    expect(await screen.findByText(/Guardado en .*\.pptx/)).toBeTruthy();
+    const saved = await screen.findByRole('status');
+    expect(saved.textContent).toMatch(/^Guardada en /);
+    expect(saved.textContent).not.toMatch(/\.pptx$/); // la ruta completa queda en la ayuda emergente
+    expect(saved.getAttribute('title')).toMatch(/\.pptx$/);
+    expect(savedFolderLabel('C:\\Users\\ana\\Documentos\\YALEH\\Reptiles.pptx')).toBe('Documentos\\YALEH');
+  });
+
+  it('presentación: la lista de diapositivas', () => {
+    render(<Presentation data={{ title: 'Reptiles', slides: [{ title: 'Tipos', bullets: ['Tortugas'] }] }} />);
+    expect(screen.getByTestId('presentation').textContent).toContain('1. Tipos');
   });
 });
 
