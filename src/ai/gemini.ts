@@ -24,6 +24,7 @@ export interface ChatTurn {
 
 const BASE_INSTRUCTION = `Eres el tutor académico de YALEH, un entorno de estudio para estudiantes del TECBA (Bolivia).
 Responde siempre en español, con claridad y en formato markdown (títulos cortos, listas, negritas).
+Escribe en español con ortografía correcta, con todas las tildes y signos de apertura (¿ ¡).
 Básate en las FUENTES del estudiante que aparecen abajo. Si la respuesta no está en las fuentes, dilo y
 responde con conocimiento general indicándolo. Cuando uses una fuente, menciona su nombre.
 No incluyas enlaces ni URL. No inventes citas.`;
@@ -205,7 +206,10 @@ const SCHEMAS: Record<Exclude<StudyKind, 'report'>, Schema> = {
 
 const PROMPTS: Record<StudyKind, string> = {
   summary: 'Genera un resumen de las fuentes: título, síntesis y puntos clave.',
-  quiz: 'Genera un cuestionario de opción múltiple sobre las fuentes, con 4 opciones por pregunta y la explicación de la respuesta correcta.',
+  quiz:
+    'Genera un cuestionario de opción múltiple sobre las fuentes, con 4 opciones por pregunta y la explicación de la respuesta correcta. ' +
+    'Los distractores (las opciones incorrectas) deben ser plausibles y del mismo tema de la pregunta; nunca uses como opción nombres de ' +
+    'personas que no tengan relación con la pregunta (autores del documento, docentes o estudiantes).',
   flashcards: 'Genera tarjetas de estudio (anverso y reverso) con los conceptos más importantes de las fuentes.',
   report:
     'Redacta un informe académico en markdown sobre las fuentes: introducción, desarrollo por secciones con títulos, conclusiones. Menciona las fuentes por su nombre. Sin enlaces.',
